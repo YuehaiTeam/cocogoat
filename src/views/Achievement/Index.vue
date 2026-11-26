@@ -110,147 +110,155 @@
                 :hideFinished="hideFinished"
             />
             <article>
-                <DynamicScroller
-                    ref="scroll"
-                    class="scroller"
-                    :emit-update="searchTo"
-                    :items="currentAch"
-                    :min-item-size="80"
-                    :custom-scrollbar="CustomElScrollVue"
-                    @update="onScrollUpdate"
-                >
-                    <template #before>
-                        <div class="page-before">
-                            <div class="left">
-                                <el-select
-                                    v-model="statusVersion"
-                                    class="status-version"
-                                    multiple
-                                    clearable
-                                    collapse-tags
-                                    collapse-tags-tooltip
-                                    placeholder="所有版本"
-                                >
-                                    <el-option
-                                        v-if="publishedInfo.hasUnpublishedVersion"
-                                        :value="999"
-                                        @click.capture.prevent.stop="clickUnpublishedVersion"
+                <CustomElScroll ref="customScroll">
+                    <DynamicScroller
+                        ref="scroll"
+                        class="scroller"
+                        page-mode
+                        :scroll-parent="getScrollEl"
+                        :emit-update="searchTo"
+                        :items="currentAch"
+                        :min-item-size="80"
+                        @update="onScrollUpdate"
+                    >
+                        <template #before>
+                            <div class="page-before">
+                                <div class="left">
+                                    <el-select
+                                        v-model="statusVersion"
+                                        class="status-version"
+                                        multiple
+                                        clearable
+                                        collapse-tags
+                                        collapse-tags-tooltip
+                                        placeholder="所有版本"
                                     >
-                                        {{ publishedInfo.latestPublishedVersion === 999 ? '隐藏' : '显示' }}未发布版本
-                                    </el-option>
-                                    <template v-for="i in allVersions">
                                         <el-option
-                                            v-if="i <= publishedInfo.latestPublishedVersion"
-                                            :key="i"
-                                            :value="i"
-                                            :label="i === 0 ? 'BETA' : i.toFixed(1)"
-                                        ></el-option>
-                                    </template>
-                                </el-select>
-                                <el-select
-                                    v-model="statusQuest"
-                                    multiple
-                                    clearable
-                                    collapse-tags
-                                    collapse-tags-tooltip
-                                    class="status-quest"
-                                    placeholder="所有类型"
+                                            v-if="publishedInfo.hasUnpublishedVersion"
+                                            :value="999"
+                                            @click.capture.prevent.stop="clickUnpublishedVersion"
+                                        >
+                                            {{
+                                                publishedInfo.latestPublishedVersion === 999 ? '隐藏' : '显示'
+                                            }}未发布版本
+                                        </el-option>
+                                        <template v-for="i in allVersions">
+                                            <el-option
+                                                v-if="i <= publishedInfo.latestPublishedVersion"
+                                                :key="i"
+                                                :value="i"
+                                                :label="i === 0 ? 'BETA' : i.toFixed(1)"
+                                            ></el-option>
+                                        </template>
+                                    </el-select>
+                                    <el-select
+                                        v-model="statusQuest"
+                                        multiple
+                                        clearable
+                                        collapse-tags
+                                        collapse-tags-tooltip
+                                        class="status-quest"
+                                        placeholder="所有类型"
+                                    >
+                                        <el-option value="WQ" label="世界任务"></el-option>
+                                        <el-option value="IQ" label="每日委托"></el-option>
+                                        <el-option value="AQ" label="魔神任务"></el-option>
+                                    </el-select>
+                                    <div class="chk">
+                                        <el-checkbox v-model="sortByStatus" label="未完成优先" size="large" />
+                                    </div>
+                                    <div class="chk">
+                                        <el-checkbox v-model="hideFinished" label="隐藏已完成" size="large" />
+                                    </div>
+                                    <div v-if="!checkIfAllCat" class="chk">
+                                        <el-checkbox
+                                            v-model="selectAllCat"
+                                            label="全选本页"
+                                            size="large"
+                                            @change="(checked: boolean | string | number) => checkAllCat(!!checked)"
+                                        />
+                                    </div>
+                                </div>
+                                <div
+                                    class="right"
+                                    :class="{ [$style.searchToWrap]: searchTo && searchHidden && searchKw }"
                                 >
-                                    <el-option value="WQ" label="世界任务"></el-option>
-                                    <el-option value="IQ" label="每日委托"></el-option>
-                                    <el-option value="AQ" label="魔神任务"></el-option>
-                                </el-select>
-                                <div class="chk">
-                                    <el-checkbox v-model="sortByStatus" label="未完成优先" size="large" />
-                                </div>
-                                <div class="chk">
-                                    <el-checkbox v-model="hideFinished" label="隐藏已完成" size="large" />
-                                </div>
-                                <div v-if="!checkIfAllCat" class="chk">
-                                    <el-checkbox
-                                        v-model="selectAllCat"
-                                        label="全选本页"
-                                        size="large"
-                                        @change="(checked) => checkAllCat(checked as boolean)"
-                                    />
+                                    <el-autocomplete
+                                        v-if="searchTo"
+                                        v-model="searchKw"
+                                        clearable
+                                        :fetchSuggestions="searchToList"
+                                        :trigger-on-focus="false"
+                                        class="search-box"
+                                        placeholder="输入成就名字、描述或 ID，定位成就"
+                                    >
+                                        <template #default="{ item }">
+                                            <div :class="$style.searchToDesc">
+                                                <div class="value">{{ item.value }}</div>
+                                                <small class="desc">{{ item.desc }}</small>
+                                            </div>
+                                        </template>
+                                        <template #prefix>
+                                            <a
+                                                class="fa-icon"
+                                                title="切换到筛选"
+                                                style="cursor: pointer"
+                                                @click="searchTo = !searchTo"
+                                            >
+                                                <fa-icon icon="filter" />
+                                            </a>
+                                        </template>
+                                    </el-autocomplete>
+                                    <el-input
+                                        v-if="!searchTo"
+                                        v-model="searchKw"
+                                        clearable
+                                        class="search-box"
+                                        placeholder="搜索成就名字、描述或 ID"
+                                    >
+                                        <template #prefix>
+                                            <a
+                                                class="fa-icon"
+                                                title="切换到定位"
+                                                style="cursor: pointer"
+                                                @click="searchTo = !searchTo"
+                                            >
+                                                <fa-icon icon="search" />
+                                            </a>
+                                        </template>
+                                    </el-input>
                                 </div>
                             </div>
-                            <div class="right" :class="{ [$style.searchToWrap]: searchTo && searchHidden && searchKw }">
-                                <el-autocomplete
-                                    v-if="searchTo"
-                                    v-model="searchKw"
-                                    clearable
-                                    :fetchSuggestions="searchToList"
-                                    :trigger-on-focus="false"
-                                    class="search-box"
-                                    placeholder="输入成就名字、描述或 ID，定位成就"
-                                >
-                                    <template #default="{ item }">
-                                        <div :class="$style.searchToDesc">
-                                            <div class="value">{{ item.value }}</div>
-                                            <small class="desc">{{ item.desc }}</small>
-                                        </div>
-                                    </template>
-                                    <template #prefix>
-                                        <a
-                                            class="fa-icon"
-                                            title="切换到筛选"
-                                            style="cursor: pointer"
-                                            @click="searchTo = !searchTo"
-                                        >
-                                            <fa-icon icon="filter" />
-                                        </a>
-                                    </template>
-                                </el-autocomplete>
-                                <el-input
-                                    v-if="!searchTo"
-                                    v-model="searchKw"
-                                    clearable
-                                    class="search-box"
-                                    placeholder="搜索成就名字、描述或 ID"
-                                >
-                                    <template #prefix>
-                                        <a
-                                            class="fa-icon"
-                                            title="切换到定位"
-                                            style="cursor: pointer"
-                                            @click="searchTo = !searchTo"
-                                        >
-                                            <fa-icon icon="search" />
-                                        </a>
-                                    </template>
-                                </el-input>
+                        </template>
+                        <template v-slot="{ item: i, active }">
+                            <DynamicScrollerItem
+                                :item="i"
+                                :active="active"
+                                :size-dependencies="[i.preStage, i.postStage, (achPartialAmos[i.id] || []).length]"
+                            >
+                                <achievement-item
+                                    :i="i"
+                                    :fin="achievementFin[i.id]"
+                                    :preFin="achievementFin[i.preStage]"
+                                    :contributed="contributed"
+                                    :partial="achPartialAmos[i.id] || []"
+                                    @check="updateFinished(i.id)"
+                                    @input-date="achievementFin[i.id].timestamp = $event"
+                                    @input-current="updateCurrent(i.id, Number($event))"
+                                    @input-partial="updatePartial(i.id, $event[0], $event[1])"
+                                    @click-title="detail = i"
+                                />
+                            </DynamicScrollerItem>
+                        </template>
+                        <template #after>
+                            <div class="page-after">
+                                <el-divider>
+                                    <icon-cocogoat />
+                                </el-divider>
                             </div>
-                        </div>
-                    </template>
-                    <template v-slot="{ item: i, active }">
-                        <DynamicScrollerItem
-                            :item="i"
-                            :active="active"
-                            :size-dependencies="[i.preStage, i.postStage, (achPartialAmos[i.id] || []).length]"
-                        >
-                            <achievement-item
-                                :i="i"
-                                :fin="achievementFin[i.id]"
-                                :preFin="achievementFin[i.preStage]"
-                                :contributed="contributed"
-                                :partial="achPartialAmos[i.id] || []"
-                                @check="updateFinished(i.id)"
-                                @input-date="achievementFin[i.id].timestamp = $event"
-                                @input-current="updateCurrent(i.id, Number($event))"
-                                @input-partial="updatePartial(i.id, $event[0], $event[1])"
-                                @click-title="detail = i"
-                            />
-                        </DynamicScrollerItem>
-                    </template>
-                    <template #after>
-                        <div class="page-after">
-                            <el-divider>
-                                <icon-cocogoat />
-                            </el-divider>
-                        </div>
-                    </template>
-                </DynamicScroller>
+                        </template>
+                    </DynamicScroller>
+                </CustomElScroll>
             </article>
         </section>
     </Layout>
@@ -260,9 +268,7 @@
 import '@/styles/actions.scss'
 import { useRoute, useRouter } from 'vue-router'
 import { ref, toRef, defineComponent, computed, watch } from 'vue'
-import achevementsAmos from '@/generated/amos-data/amos/achievements/index'
-import achPartialAmos from '@/generated/amos-data/amos/achievements/partial'
-import { goalMap } from '@/views/Achievement/goalMap'
+import { achievementsAmos as achevementsAmos, achPartialAmos, goalMap, versionMap, allVersions } from '@/data/datasets'
 import img from '@/assets/images'
 
 import {
@@ -283,8 +289,8 @@ import { store, options } from '@/store'
 import { Achievement, AchievementCategory, UIAFStatus } from '@/typings/Achievement'
 
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css'
-import CustomElScrollVue from '@/components/ElCustomScroll.vue'
-import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller/src/index'
+import CustomElScroll from '@/components/ElCustomScroll.vue'
+import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'
 import { useContributedAchievements } from './useContributedAchievements'
 
 import AchievementItemComp from './AchivementItem.vue'
@@ -293,7 +299,7 @@ import AchievementDetail from './AchievementDetail.vue'
 import ExportDropdown from './ExportDropdown.vue'
 import ImportDialog from './ImportDialog.vue'
 import ScannerDialog from './ScannerDialog.vue'
-import versionMap, { allVersions, versionDateMap } from './versionMap'
+import { versionDateMap } from './versionMap'
 import { badgeTypeMap } from './badgeMap'
 import bus from '@/bus'
 import { AchievementItem } from '@/typings/Achievement/Achievement'
@@ -313,8 +319,12 @@ export default defineComponent({
         ScannerDialog,
         DynamicScroller,
         DynamicScrollerItem,
+        CustomElScroll,
     },
     setup() {
+        const customScroll = ref()
+        // vvs3：scrollParent 覆盖自动探测的滚动容器（el-scrollbar__wrap）
+        const getScrollEl = () => customScroll.value?.getCustomScrollEl() ?? undefined
         const scroll = ref(null as typeof DynamicScroller | null)
         const selectedIds = ref<string[]>([])
         const showScanner = ref(false)
@@ -757,6 +767,8 @@ export default defineComponent({
         const contributed = useContributedAchievements()
         const detail = ref(undefined as Achievement | undefined)
         return {
+            customScroll,
+            getScrollEl,
             img,
             scroll,
             options,
@@ -780,7 +792,7 @@ export default defineComponent({
             updateCurrent: debouncedUpdateCurrent,
             doClear,
             showClear,
-            CustomElScrollVue,
+            CustomElScroll,
             showImport,
             sortByStatus,
             hideFinished,

@@ -5,7 +5,7 @@ import 'element-plus/theme-chalk/el-notification.css'
 import { ref } from 'vue'
 import { store, options } from '@/store'
 import dayjs from 'dayjs'
-import achevementsAmos from '@/generated/amos-data/amos/achievements'
+import { achievementsAmos as achevementsAmos } from '@/data/datasets'
 import copy from 'copy-to-clipboard'
 import { UIAF, UIAFMagicTime, UIAFStatus, UIAFStatusCN, IAchievementStore, UIAFItem10 } from '@/typings/Achievement'
 import { getUrl } from '@/router'
@@ -276,7 +276,7 @@ export function toUIAF(version: 'v1.1' | 'v1.0' = 'v1.1', data = store.value.ach
     const uiaf: UIAF = {
         info: {
             export_app: 'cocogoat',
-            export_app_version: process.env.VUE_APP_GIT_SHA || 'unkonwn',
+            export_app_version: document.documentElement.dataset.gitSha || 'unkonwn',
             export_timestamp: Math.floor(Date.now() / 1000),
             uiaf_version: version,
         },
@@ -297,7 +297,7 @@ export function toUIAFExt(data = store.value.achievement2): UIAF {
     const uiaf: UIAF = {
         info: {
             export_app: 'cocogoat',
-            export_app_version: process.env.VUE_APP_GIT_SHA || 'unkonwn',
+            export_app_version: document.documentElement.dataset.gitSha || 'unkonwn',
             export_timestamp: Math.floor(Date.now() / 1000),
             uiaf_version: 'v1.1',
             cocogoat_ext: {

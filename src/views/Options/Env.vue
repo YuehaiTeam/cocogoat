@@ -80,7 +80,7 @@ import { ElNotification } from 'element-plus'
 import * as comp from '@/utils/compatibility'
 export default {
     setup() {
-        const sw = window.$cocogoat.sw
+        const sw = window.$cocogoat?.sw
         const hasSw = !!sw?.sw
         const report = async () => {
             const reporting = await import('@/utils/reporting')

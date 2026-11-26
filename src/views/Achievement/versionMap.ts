@@ -1,13 +1,3 @@
-import { uniq } from 'lodash-es'
-import versionMeta from '@/generated/versionMeta.json'
-
-const versionMap = Object.entries(versionMeta).reduce(
-    (prev, curr) => {
-        prev[Number(curr[0])] = curr[1]
-        return prev
-    },
-    {} as Record<number, number>,
-)
 export const versionDateMap = {
     7.2: new Date('2026-11-04'),
     7.1: new Date('2026-09-23'),
@@ -47,8 +37,3 @@ export const versionDateMap = {
     2.7: new Date('2022-05-31'),
     2.6: new Date('2022-03-30'),
 } as Record<number, Date>
-export default versionMap
-export const allVersions = uniq(Object.values(versionMap)).sort((a, b) => b - a)
-if (process.env.NODE_ENV === 'development') {
-    allVersions.push(0)
-}

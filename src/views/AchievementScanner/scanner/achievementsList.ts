@@ -3,9 +3,10 @@ export let achievementMap = [] as AchievementCategory[]
 export const achievementTitles: { str: string; obj: Achievement }[] = []
 export const achievementEC: { str: string; obj: Achievement }[] = []
 export const achievementSubs: { str: string; obj: Achievement }[] = []
-export let amos: string[] = []
+// TextMap 消费面为键查找；web json 形态为 hash 键对象（data-impl 缝）
+export let amos: Record<string, string> = {}
 export const filter = /…|「|」|·|，|。|\.|-/g
-export function initAchievementMap(map: AchievementCategory[], _amos: string[]) {
+export function initAchievementMap(map: AchievementCategory[], _amos: Record<string, string>) {
     amos = _amos
     achievementMap = map
     achievementMap.forEach((c) => {

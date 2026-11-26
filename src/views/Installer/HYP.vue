@@ -11,10 +11,8 @@
         <div v-elloading="loading" :class="$style.page">
             <el-scrollbar>
                 <el-tabs
-                    :model-value="($route.query.type || 'hk4e_cn').toString()"
-                    @update:model-value="
-                        $router.replace({ query: { type: $event === 'hk4e_cn' ? undefined : $event } })
-                    "
+                    :model-value="(route.query.type || 'hk4e_cn').toString()"
+                    @update:model-value="router.replace({ query: { type: $event === 'hk4e_cn' ? undefined : $event } })"
                 >
                     <el-tab-pane v-for="i in computedData" :key="i.biz_extra" :name="i.biz_extra">
                         <template #label>
@@ -44,6 +42,7 @@
 <script lang="ts">
 import '@/styles/actions.scss'
 import { ref, onMounted, defineComponent, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
     faBoxOpen,
     faFileAudio,
@@ -69,7 +68,7 @@ library.add(
     faCalendarPlus,
     faHouseLaptop,
 )
-import { vLoading } from 'element-plus/es/components/loading/src/directive'
+import vLoading from 'element-plus/es/components/loading/src/directive'
 import 'element-plus/theme-chalk/el-loading.css'
 import 'element-plus/theme-chalk/el-notification.css'
 import { urls } from './urls'
@@ -85,6 +84,8 @@ export default defineComponent({
         HYPCard,
     },
     setup() {
+        const route = useRoute()
+        const router = useRouter()
         const loading = ref(true)
         const hypResult = ref<HYPType | null>(null)
         const load = async () => {
@@ -139,6 +140,8 @@ export default defineComponent({
                 })
         })
         return {
+            route,
+            router,
             loading,
             basename,
             formatSize,

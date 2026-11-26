@@ -88,7 +88,7 @@
 
 <script lang="ts">
 import { i18n } from '@/i18n'
-import versionMap from './versionMap'
+import { versionMap } from '@/data/datasets'
 import { badgeMap, badgeTypeMap } from './badgeMap'
 import img from '@/assets/images'
 import { toRef, PropType, defineComponent, computed } from 'vue'

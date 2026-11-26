@@ -12,7 +12,7 @@ export function initMap({
     map: IArtifactSet[]
     params: Record<string, string>
     characters: Character[]
-    amos: string[]
+    amos: Record<string, string>
 }) {
     artifactParams = []
     Object.keys(params).forEach((k) => {

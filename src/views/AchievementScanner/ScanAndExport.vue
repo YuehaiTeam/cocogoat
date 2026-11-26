@@ -11,10 +11,10 @@
                     type="primary"
                     plain
                     @click="
-                        $router.replace({
-                            ...$route,
+                        router.replace({
+                            ...route,
                             query: {
-                                ...$route.query,
+                                ...route.query,
                                 to: to === 'seelie' ? 'paimon-moe' : 'seelie',
                             },
                         })
@@ -40,10 +40,10 @@
                     <span
                         class="switch"
                         @click="
-                            $router.replace({
-                                ...$route,
+                            router.replace({
+                                ...route,
                                 query: {
-                                    ...$route.query,
+                                    ...route.query,
                                     to: to === 'seelie' ? 'paimon-moe' : 'seelie',
                                 },
                             })
@@ -61,10 +61,10 @@
 <script lang="ts">
 import { ref, computed, defineComponent, watch } from 'vue'
 import type { IAScannerData, IAScannerFaild } from './scanner/scanner'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { getUrl } from '@/router'
 
-import achevementsAmos from '@/generated/amos-data/amos/achievements/index'
+import { achievementsAmos as achevementsAmos } from '@/data/datasets'
 
 export default defineComponent({
     setup() {
@@ -78,6 +78,7 @@ export default defineComponent({
         const contentFrame = ref<HTMLIFrameElement | null>(null)
 
         const route = useRoute()
+        const router = useRouter()
         const to = computed(() => {
             return route.query.to === 'seelie' ? 'seelie' : 'paimon-moe'
         })
@@ -172,6 +173,8 @@ location.href='/achievements'`
             )
         }
         return {
+            route,
+            router,
             finished,
             results,
             exportToPaiminMoe,

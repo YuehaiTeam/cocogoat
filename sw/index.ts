@@ -1,80 +1,19 @@
 /* Service Worker */
-import resources, { resourceInfo, IResourceItem, setResources } from '@/resources'
 import { registerRoute } from 'workbox-routing'
 import { NetworkFirst, NetworkOnly, CacheFirst } from 'workbox-strategies'
 
-// polyfill promise.any
-import 'core-js/features/promise/any'
-
-import testResources from '@/../resources.json'
-export function speedTest() {
-    // group testresources by tag
-    const testResourcesByTag = testResources.reduce(
-        (acc, item) => {
-            const tag = item.tag
-            if (!acc[tag]) {
-                acc[tag] = []
-            }
-            acc[tag].push(item)
-            return acc
-        },
-        {} as Record<string, IResourceItem[]>,
-    ) as Record<string, IResourceItem[]>
-    // test each tag
-    const allPromises = [] as Promise<IResourceItem>[]
-    const waitPromises = [] as Promise<IResourceItem>[]
-    for (const tag of Object.keys(testResourcesByTag)) {
-        const items = testResourcesByTag[tag]
-        const promises = items.map((item) =>
-            (async () => {
-                const ret = await fetch((item.prefix || '') + item.test, {
-                    method: 'HEAD',
-                    mode: 'cors',
-                })
-                if (!ret.ok) {
-                    throw new Error(`${item.test} is not available`)
-                }
-
-                const r1 = { ...item.resources }
-                for (const key of Object.keys(r1)) {
-                    if (resourceInfo[key]) resourceInfo[key].urls.push((item.prefix || '') + r1[key])
-                }
-                return item
-            })(),
-        )
-        allPromises.push(
-            Promise.any(promises).then((item) => {
-                const r1 = { ...item.resources }
-                for (const key of Object.keys(r1)) {
-                    r1[key] = (item.prefix || '') + r1[key]
-                }
-                setResources(r1)
-                return item
-            }),
-        )
-        waitPromises.push(...promises)
-    }
-    return [Promise.allSettled(allPromises), Promise.allSettled(waitPromises)]
-}
-
 const cacheName = 'cocogoat-sw'
-
-let speedTestResult = [] as Awaited<ReturnType<typeof speedTest>>
+// CDN（access-control-allow-origin: *）与本地 preview 都会带 Vary: Origin 响应头，
+// 而预缓存 fetch 与页面跨 origin 子资源请求的 Origin 头形态并不总是一致；
+// SW 缓存命名空间内忽略 Vary，避免同内容因 Vary 匹配失败而回源（离线白屏）
+const matchOptions = { ignoreVary: true } as const
 
 addEventListener('install', (event: ExtendableEvent) => {
     event.waitUntil(
-        Promise.all([
-            caches.open(cacheName + '-manifest').then(async (cache) => {
-                if (await cache.match(process.env.BASE_URL + 'index.json')) {
-                    return
-                }
-                await cache.add(process.env.BASE_URL + 'index.json')
-            }),
-            fetch(new Request(new URL('/', location.href).toString())).then(async (response) => {
-                const cache = await caches.open(cacheName)
-                return cache.put(new Request(new URL('/', location.href).toString()), response)
-            }),
-        ]),
+        fetch(new Request(new URL('/', location.href).toString())).then(async (response) => {
+            const cache = await caches.open(cacheName)
+            return cache.put(new Request(new URL('/', location.href).toString()), response)
+        }),
     )
 })
 
@@ -96,31 +35,25 @@ registerRoute(/\/_sw\/register/, async (): Promise<Response> => {
     }
 })
 
-// wasm(s)
+// wasm/ort 大 blob 资源：回源自有 CDN 路径，
+// CacheFirst；调用方（resource-main）在 SW 接管后统一经此通道取资源
 registerRoute(/\/_sw\/resources\/(.*?)/, async ({ url, request }): Promise<Response> => {
     const u = new URL(url)
     const basename = u.pathname.split('/').pop() || ''
     // check cache
     const cache = await caches.open(cacheName + '-resources')
-    const cached = await cache.match(request)
+    const cached = await cache.match(request, { ignoreVary: true })
     if (cached) {
         console.log('[cocogoat-sw] resource cached:', basename)
         return cached
     }
-    // fastest-mirror
-    if (speedTestResult.length <= 0) {
-        console.log('[cocogoat-sw] speedtest started')
-        speedTestResult = await speedTest()
-    }
-    await speedTestResult[0]
-    const mirror = resources[basename]
-    if (!mirror) {
-        // return 404
-        console.log('[cocogoat-sw] resource 404:', basename)
+    // fetch from self-hosted static res
+    const mirror = process.env.BASE_URL + 'static/res/' + basename
+    const response = await fetch(mirror)
+    if (!response.ok) {
+        console.log('[cocogoat-sw] resource fetch faild:', basename, response.status)
         return new Response('[cocogoat-sw]Error: Not Found', { status: 404 })
     }
-    // fetch
-    const response = await fetch(mirror)
     console.log('[cocogoat-sw] resource fetched:', basename)
     // cache
     await cache.put(request, response.clone())
@@ -128,27 +61,41 @@ registerRoute(/\/_sw\/resources\/(.*?)/, async ({ url, request }): Promise<Respo
     return response
 })
 
-// offlinefirst for cache
+// 数据分包：按路径匹配（origin 无关——
+// 数据可能来自同源部署或跨域网关，均需同一策略）。注册先于通用 .json 路由与
+// 网关 origin 路由（workbox 首条匹配生效）。离线兜底语义：index.json NetworkFirst
+// 失网时回缓存中的旧索引，旧索引指向的旧 hash 文件由下方 CacheFirst 命中——
+// 内容寻址文件不可变，新旧索引各指各的集，无混版。
+registerRoute(
+    ({ url }) => url.pathname === '/data/index.json',
+    new NetworkFirst({
+        cacheName: cacheName + '-data',
+        matchOptions,
+    }),
+)
+registerRoute(
+    ({ url }) => url.pathname.startsWith('/data/amos/'),
+    new CacheFirst({
+        cacheName: cacheName + '-data',
+        matchOptions,
+    }),
+)
+
+// cachefirst for static build assets（含应用全部 hash 资产与 SW 预缓存清单）
 registerRoute(
     new RegExp(`${process.env.BASE_URL}static/(.*)`),
     new CacheFirst({
         cacheName: cacheName,
+        matchOptions,
     }),
 )
-;(process.env.VUE_APP_BASE_URL_LIST || '').split(',').forEach((url: string) => {
-    registerRoute(
-        new RegExp(`${url}(.*)`),
-        new CacheFirst({
-            cacheName: cacheName,
-        }),
-    )
-})
 
 // networkfirst for jsons
 registerRoute(
     /(.*).json/,
     new NetworkFirst({
         cacheName: cacheName,
+        matchOptions,
     }),
 )
 
@@ -157,6 +104,7 @@ registerRoute(
     /contributed/,
     new NetworkFirst({
         cacheName: cacheName + '-api',
+        matchOptions,
     }),
 )
 
@@ -165,6 +113,7 @@ registerRoute(
     /api-region/,
     new NetworkFirst({
         cacheName: cacheName + '-api',
+        matchOptions,
     }),
 )
 
@@ -175,23 +124,26 @@ registerRoute(
     },
     new NetworkFirst({
         cacheName: cacheName + '-mihoyo',
-    }),
-)
-
-// cachefirst for static cdn
-registerRoute(
-    ({ url }) => {
-        return new URL(url).origin.includes('bytecdntp.com')
-    },
-    new CacheFirst({
-        cacheName: cacheName + '-prejs',
+        matchOptions,
     }),
 )
 
 // network-only for api
-registerRoute(new RegExp(`${process.env.BASE_URL}77/(.*)`), new NetworkOnly())
+registerRoute(new RegExp(`${process.env.BASE_URL}77/(.*)`), new NetworkOnly({ matchOptions }))
 
-// networkfirst for pages
+// networkfirst for api gateways（双网关互为备份；APIBIG 家族已退役）
+;[process.env.VUE_APP_APIBASE, process.env.VUE_APP_APIBASECN].forEach((origin: string) => {
+    if (!origin) return
+    registerRoute(
+        new RegExp(`${origin}(.*)`),
+        new NetworkFirst({
+            cacheName: cacheName + '-api',
+            matchOptions,
+        }),
+    )
+})
+
+// networkfirst for pages（同源导航：网络优先 + SW 缓存兜底；入口 HTML 由站点根直出）
 registerRoute(
     // eslint-disable-next-line prefer-regex-literals
     ({ url, request }) => {
@@ -205,23 +157,8 @@ registerRoute(
         }
         return !new URL(url).pathname.includes('.')
     },
-    async ({ url, request }): Promise<Response> => {
-        try {
-            // get entrance
-            const response = await fetch(new Request(process.env.VUE_APP_SWENTRANCE))
-            const cache = await caches.open(cacheName)
-            await cache.put(request, response.clone())
-            return response
-        } catch (e) {
-            // fallback to cache
-            const cache = await caches.open(cacheName)
-            const cached = await cache.match(new Request(new URL('/', url).toString()))
-            if (cached) {
-                return cached
-            }
-            return new Response('[cocogoat-sw] Error: You are offline and no cached version installed!', {
-                status: 404,
-            })
-        }
-    },
+    new NetworkFirst({
+        cacheName: cacheName,
+        matchOptions,
+    }),
 )

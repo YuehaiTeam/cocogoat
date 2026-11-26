@@ -2,6 +2,7 @@
 node_modules
 /dist
 /loader/dist
+/public/data
 
 
 # local env files

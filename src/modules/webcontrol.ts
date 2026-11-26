@@ -2,8 +2,7 @@
 /* eslint-disable max-params */
 import mitt from 'mitt'
 import { stringify } from 'qs'
-import Fly from 'flyio/dist/npm/fly'
-import type { Fly as FlyType, FlyError } from 'flyio'
+import { FlyLike, type IFlyLikeClient, type FlyLikeError } from './flylike'
 export interface IWindow {
     hWnd: number
     title: string
@@ -19,7 +18,7 @@ export class CocogoatWebControl {
     hwnd = 0
     version = ''
     ev = mitt()
-    client: FlyType = new Fly()
+    client: IFlyLikeClient = new FlyLike()
     ws: WebSocket | undefined
     MOUSEEVENTF_ABSOLUTE = 0x8000
     MOUSEEVENTF_LEFTDOWN = 0x0002
@@ -46,7 +45,7 @@ export class CocogoatWebControl {
             return request
         })
         this.client.interceptors.response.use(undefined, (e) => {
-            const er = e as unknown as FlyError
+            const er = e as unknown as FlyLikeError
             if (er.status === 410) {
                 console.warn('Control stopped by user')
                 return new Error('ECANCEL')
@@ -103,7 +102,7 @@ export class CocogoatWebControl {
             this.ws = ws
             return true
         } catch (e) {
-            const er = e as FlyError
+            const er = e as FlyLikeError
             if (er.status === 401) {
                 return false
             }

@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable max-params */
-import Fly from 'flyio/dist/npm/fly'
-import type { Fly as FlyType, FlyError, FlyRequestConfig } from 'flyio'
-interface RequestConfig extends FlyRequestConfig {
+import { FlyLike, type IFlyLikeClient, type FlyLikeError, type FlyLikeRequestConfig } from './flylike'
+interface RequestConfig extends FlyLikeRequestConfig {
     params: Record<string, any>
 }
 export interface IWindow {
@@ -19,7 +18,7 @@ export class CocogoatWebControl {
     token = ''
     hwnd = 0
     version = ''
-    client: FlyType = new Fly()
+    client: IFlyLikeClient = new FlyLike()
     MOUSEEVENTF_ABSOLUTE = 0x8000
     MOUSEEVENTF_LEFTDOWN = 0x0002
     MOUSEEVENTF_LEFTUP = 0x0004
@@ -45,7 +44,7 @@ export class CocogoatWebControl {
             return request
         })
         this.client.interceptors.response.use(undefined, (e) => {
-            const er = e as unknown as FlyError
+            const er = e as unknown as FlyLikeError
             if (er.status === 410) {
                 console.warn('Control stopped by user')
                 return new Error('ECANCEL')
@@ -75,7 +74,7 @@ export class CocogoatWebControl {
             this.hwnd = data.hwnd || 0
             return true
         } catch (e) {
-            const er = e as FlyError
+            const er = e as FlyLikeError
             if (er.status === 401) {
                 return false
             }

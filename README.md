@@ -51,7 +51,6 @@
 ## 参与开发 
 本项目基于 `TypeScript` 和 `Vue.js` 开发，我们欢迎一切有关的讨论、帮助和 Pull Requests。  
 推荐的开发环境：  
- - 本地运行: `pnpm serve`（Vite）
- - 本地打包: `pnpm build`（webpack）
- - 单文件打包: `pnpm build:singlefile`（Vite）
- - 以上命令都可以手动通过 `:vite` 或 `:webpack` 切换工具链。我们推荐使用 `Vite` 进行开发，在 `webpack` 下测试后部署。
+ - 本地运行: `pnpm dev:rsbuild`
+ - 本地打包: `pnpm build`
+ - 单文件打包: `pnpm build:singlefile`

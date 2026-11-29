@@ -150,6 +150,9 @@ export class ServiceWorker {
         // 强制重建与自动更新都补齐，避免清缓存后下次离线启动卡在数据检查。
         try {
             const dataBase = process.env.NODE_ENV === 'development' ? '' : await apibase()
+            // apibase() 可能复用启动时已完成的地域探测；清缓存重建时必须显式重新预热 /status，
+            // 否则离线启动时 checkRegion 无法命中网关，也就不会读到同网关预热的游戏数据。
+            manifest.push(new URL(`${dataBase}/status`, location.href).toString())
             const dataIndexUrl = new URL(`${dataBase}/data/index.json`, location.href)
             const dataIndexResponse = await fetch(dataIndexUrl.toString(), { cache: 'no-store' })
             if (dataIndexResponse.ok) {

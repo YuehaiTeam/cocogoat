@@ -7,7 +7,7 @@
         "build": "pnpm build:rsbuild && pnpm build:data",
         "build:rsbuild": "rsbuild build --environment web,sw",
         "build:singlefile": "rsbuild build --environment singlefile",
-        "build:data": "node scripts/build-data.mts",
+        "build:data": "node scripts/build-data.mjs",
         "lint:rslint": "rslint",
         "lint:vue": "ESLINT_USE_FLAT_CONFIG=true eslint 'src/**/*.vue'",
         "postinstall": "git submodule update --init --remote --depth 1",

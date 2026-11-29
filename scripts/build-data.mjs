@@ -21,7 +21,7 @@ const PUBLIC_DATA = join(__dirname, '../public/data')
 const AMOS_JSON = join(__dirname, '../src/generated/amos-data/json')
 
 // dataset 名 → json 源（键排序写入 index.json，与 loadDataset('…') 名一致）
-const SOURCES: Record<string, string> = {
+const SOURCES = {
     achievements: 'achievements/index.json',
     'achievements-partial': 'achievements/partial.json',
     characters: 'characters/index.json',
@@ -31,20 +31,20 @@ const SOURCES: Record<string, string> = {
     versionmeta: resolve(__dirname, '../src/generated/versionMeta.json'),
 }
 
-const deepEqual = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
-const fail = (msg: string): never => {
+const deepEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+const fail = (msg) => {
     console.error(`[build-data] SELF-CHECK FAILED: ${msg}`)
     process.exit(1)
 }
 
 // --- 产出数据文件（hash 取自写入字节） ---
 const datasets = Object.keys(SOURCES).sort()
-const files: Record<string, string> = {}
+const files = {}
 for (const name of datasets) {
     const rel = SOURCES[name]
     const jsonPath = isAbsolute(rel) ? rel : join(AMOS_JSON, rel)
     const sourceText = readFileSync(jsonPath, 'utf8')
-    const source = JSON.parse(sourceText) as unknown
+    const source = JSON.parse(sourceText)
     // 源 JSON 重序列化为紧凑字节（同源必同字节 → hash 幂等；键序保持源文件）
     const content = JSON.stringify(source)
     const outPath = join(DIST_DATA, 'amos', `${name}.${createHash('md5').update(content).digest('hex').slice(0, 8)}.json`)
@@ -55,7 +55,7 @@ for (const name of datasets) {
         fail(`${name}: 产物与源不一致`)
     }
     const written = readFileSync(outPath)
-    const hash8 = outPath.split('.').at(-2)!
+    const hash8 = outPath.split('.').at(-2)
     if (createHash('md5').update(written).digest('hex').slice(0, 8) !== hash8) {
         fail(`${name}: 文件名 hash 与内容不一致`)
     }
@@ -83,7 +83,7 @@ if (JSON.stringify(onDisk) !== JSON.stringify(expectedSorted)) {
     fail(`amos 目录与 index 不一致: ${onDisk.join(',')} vs ${expectedSorted.join(',')}`)
 }
 // ④gen 一致性回验
-const writtenIndex = JSON.parse(readFileSync(join(DIST_DATA, 'index.json'), 'utf8')) as typeof index
+const writtenIndex = JSON.parse(readFileSync(join(DIST_DATA, 'index.json'), 'utf8'))
 if (createHash('md5').update(JSON.stringify(writtenIndex.files)).digest('hex') !== writtenIndex.gen) {
     fail('index.json: gen 与 files 不一致')
 }
@@ -96,6 +96,6 @@ rmSync(PUBLIC_DATA, { recursive: true, force: true })
 cpSync(DIST_DATA, PUBLIC_DATA, { recursive: true })
 console.log('[build-data] public/data 已同步（dev 同源）')
 
-function basename(p: string): string {
-    return p.split(/[\\/]/).pop()!
+function basename(p) {
+    return p.split(/[\\/]/).pop()
 }

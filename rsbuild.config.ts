@@ -50,6 +50,15 @@ function gitInfo() {
 const git = gitInfo()
 const build = dayjs().format('YYMMDDHHmm')
 
+const escapeHtmlAttribute = (value: string) =>
+    value
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+
+
 // 大 blob 资源自有化：稳定文件名、无 hash，
 // 产出到 dist/static/res/<原文件名>；不进预缓存清单（走 /_sw/resources/* 通道）。
 // 仅 web/sw 环境需要——singlefile 的资源以 ?gzip 内联（resource-singlefile.ts）无需落盘；
@@ -108,12 +117,12 @@ export default defineConfig({
         crossorigin: true,
         // 构建元信息注入 index.html（data-build 仍由 swManifestPlugin 在 processAssets
         // 'report' 阶段回写占位符——清单 md5 依赖资产定稿名；其余四项构建期已知，
-        // 模板期直接注入即可）。ejs <%= %> 做 HTML 属性转义，dataset 读回原文。
+        // 模板期直接注入即可）。构建元信息先显式做 HTML 属性转义，防止 git msg 破坏属性上下文。
         templateParameters: {
-            BUILD_TIMESTAMP: String(Date.now()),
-            BUILD_GIT_SHA: git.sha,
-            BUILD_GIT_BRC: git.brc,
-            BUILD_GIT_MSG: git.msg,
+            BUILD_TIMESTAMP: escapeHtmlAttribute(String(Date.now())),
+            BUILD_GIT_SHA: escapeHtmlAttribute(git.sha),
+            BUILD_GIT_BRC: escapeHtmlAttribute(git.brc),
+            BUILD_GIT_MSG: escapeHtmlAttribute(git.msg),
         },
     },
     output: {
@@ -142,6 +151,16 @@ export default defineConfig({
         rspack: (config, utils) => {
             const singlefile = utils.environment.name === 'singlefile'
             config.module = config.module || {}
+            // corsWorker 以同名子类遮蔽浏览器 Worker；默认 parser 只识别全局 Worker。
+            // 注册导入构造器 alias，保证 scanner / Monaco 的 TS worker 被作为 worker entry
+            // 交给子编译器打包，而不是作为 asset 原样发射。'...' 保留内置 Worker 语法。
+            config.module.parser = {
+                ...config.module.parser,
+                javascript: {
+                    ...config.module.parser?.javascript,
+                    worker: ['...', 'Worker from @/utils/corsWorker'],
+                },
+            }
             config.module.rules = [
                 ...(config.module.rules || []),
                 {

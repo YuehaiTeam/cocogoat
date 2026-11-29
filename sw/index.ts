@@ -135,7 +135,12 @@ registerRoute(new RegExp(`${process.env.BASE_URL}77/(.*)`), new NetworkOnly({ ma
 ;[process.env.VUE_APP_APIBASE, process.env.VUE_APP_APIBASECN].forEach((origin: string) => {
     if (!origin) return
     registerRoute(
-        new RegExp(`${origin}(.*)`),
+        ({ url, request }) => {
+            const sameGateway = new URL(url).origin === new URL(origin).origin
+            const cloudSyncPath = new URL(url).pathname.startsWith('/v2/')
+            const hasAuth = request.headers.has('authorization')
+            return sameGateway && !cloudSyncPath && !hasAuth
+        },
         new NetworkFirst({
             cacheName: cacheName + '-api',
             matchOptions,
@@ -144,6 +149,7 @@ registerRoute(new RegExp(`${process.env.BASE_URL}77/(.*)`), new NetworkOnly({ ma
 })
 
 // networkfirst for pages（同源导航：网络优先 + SW 缓存兜底；入口 HTML 由站点根直出）
+// 未缓存深链在离线时回退到已缓存的 / app shell，而不是直接导航失败。
 registerRoute(
     // eslint-disable-next-line prefer-regex-literals
     ({ url, request }) => {
@@ -157,8 +163,20 @@ registerRoute(
         }
         return !new URL(url).pathname.includes('.')
     },
-    new NetworkFirst({
-        cacheName: cacheName,
-        matchOptions,
-    }),
+    async ({ request }): Promise<Response> => {
+        const cache = await caches.open(cacheName)
+        try {
+            const response = await fetch(request)
+            if (response.ok) {
+                await cache.put(request, response.clone())
+            }
+            return response
+        } catch (e) {
+            const cached = await cache.match(request, matchOptions)
+            if (cached) return cached
+            const shell = await cache.match(new Request(new URL('/', location.href).toString()), matchOptions)
+            if (shell) return shell
+            throw e
+        }
+    },
 )

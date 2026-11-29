@@ -87,7 +87,7 @@ export default {
             reporting.report()
         }
         const installData = async () => {
-            sw.cacheAll(true)
+            await sw.cacheAll(true)
         }
         const clearData = async () => {
             try {
@@ -97,7 +97,7 @@ export default {
                 if (cachedManifest) {
                     // 对于安装为 PWA 的用户，清除缓存后需要强制更新以确保离线时可用
                     await fetch('/_sw/register')
-                    sw.cacheAll(true)
+                    await sw.cacheAll(true)
                 } else {
                     alert('离线资源已清除，页面将重新加载以生效')
                     location.reload()

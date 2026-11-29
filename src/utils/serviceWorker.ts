@@ -1,4 +1,5 @@
 import { isEqual, reduce } from 'lodash-es'
+import { apibase } from '@/utils/apibase'
 
 export class ServiceWorker {
     url: string
@@ -73,7 +74,11 @@ export class ServiceWorker {
         if (!this.manifest) return
         const manifestCache = await caches.open('cocogoat-sw-manifest')
         const cachedManifest = await manifestCache.match('/_sw/meta/manifest')
-        if (!cachedManifest) return
+        if (!cachedManifest) {
+            // 老版本 PWA 可能没有新的 manifest 元数据；初始化一次，避免永久跳过离线预取。
+            await this.cacheAll()
+            return
+        }
         const cachedManifestUrl = await cachedManifest.text()
         if (this.manifest !== cachedManifestUrl) {
             console.log('[cocogoat-sw] update found:', cachedManifestUrl + ' >> ' + this.manifest)
@@ -140,6 +145,23 @@ export class ServiceWorker {
             ),
         ]
         manifest.push(new URL('/', location.href).toString())
+        // 游戏数据分包不在静态资产清单内；离线启动依赖 data/index.json 与其引用的
+        // 内容寻址 amos 文件。按运行时的 active gateway 预取同一组 URL（开发为同源），
+        // 强制重建与自动更新都补齐，避免清缓存后下次离线启动卡在数据检查。
+        try {
+            const dataBase = process.env.NODE_ENV === 'development' ? '' : await apibase()
+            const dataIndexUrl = new URL(`${dataBase}/data/index.json`, location.href)
+            const dataIndexResponse = await fetch(dataIndexUrl.toString(), { cache: 'no-store' })
+            if (dataIndexResponse.ok) {
+                const dataIndex = (await dataIndexResponse.json()) as { files?: Record<string, string> }
+                manifest.push(dataIndexUrl.toString())
+                for (const file of Object.values(dataIndex.files || {})) {
+                    manifest.push(new URL(`${dataBase}/data/${file}`, location.href).toString())
+                }
+            }
+        } catch (e) {
+            console.warn('[cocogoat-sw] dataset manifest prefetch skipped', e)
+        }
         // fetch all files
         let loaded = 0
         const total = manifest.length

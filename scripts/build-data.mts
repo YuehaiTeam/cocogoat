@@ -11,7 +11,7 @@
 // 精确一致 ④gen 与 files 一致。
 import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -42,7 +42,7 @@ const datasets = Object.keys(SOURCES).sort()
 const files: Record<string, string> = {}
 for (const name of datasets) {
     const rel = SOURCES[name]
-    const jsonPath = rel.startsWith('/') ? rel : join(AMOS_JSON, rel)
+    const jsonPath = isAbsolute(rel) ? rel : join(AMOS_JSON, rel)
     const sourceText = readFileSync(jsonPath, 'utf8')
     const source = JSON.parse(sourceText) as unknown
     // 源 JSON 重序列化为紧凑字节（同源必同字节 → hash 幂等；键序保持源文件）
@@ -97,5 +97,5 @@ cpSync(DIST_DATA, PUBLIC_DATA, { recursive: true })
 console.log('[build-data] public/data 已同步（dev 同源）')
 
 function basename(p: string): string {
-    return p.split('/').pop()!
+    return p.split(/[\\/]/).pop()!
 }

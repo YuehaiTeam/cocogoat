@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // 自研 fetch 封装。
 // 仅覆盖 CocogoatWebControl 用到的能力子集：baseURL、params 查询串、JSON body、
-// timeout、请求拦截器、响应错误拦截器（返回值 = 以该值 resolve，对齐 flyio 语义）。
+// timeout、请求拦截器、响应错误拦截器（对齐 flyio 0.6.14：错误分支只有返回 Promise 才能恢复成功响应）。
 // 错误对象保留 flyio 的 `.status` 形态，调用方以 `er.status === 401/410` 判断。
 import { stringify } from 'qs'
 
@@ -104,9 +104,13 @@ export class FlyLike implements IFlyLikeClient {
     private async handleError<T>(error: FlyLikeError): Promise<FlyLikeResponse<T>> {
         if (this.responseErrorHandler) {
             const handled = this.responseErrorHandler(error)
-            // flyio 语义：错误拦截器返回值（非 throw）会以该值 resolve 调用链
+            // flyio 0.6.14 onresult 语义：错误分支中，拦截器返回值替换错误对象后继续
+            // Promise.reject；只有返回一个 Promise 并由该 Promise resolve 出响应时才恢复成功。
+            // 因此返回原错误或 new Error('ECANCEL') 都必须保持 rejected，401 不能误入 then。
             if (handled !== undefined) {
-                return handled as FlyLikeResponse<T>
+                const maybePromise = handled as Promise<FlyLikeResponse<T>>
+                if (maybePromise && typeof maybePromise.then === 'function') return maybePromise
+                throw handled
             }
         }
         throw error

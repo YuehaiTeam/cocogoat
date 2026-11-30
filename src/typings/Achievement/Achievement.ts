@@ -2,6 +2,7 @@ import { Ref, ref } from 'vue'
 import { Achievement } from './Amos'
 import { UIAFItem, UIAFStatus } from './UIAF'
 import { IPartialAchievement } from '@/generated/amos-data/amos/achievements/typing-partial'
+import { achievementsAmos, achPartialAmos, goalMap } from '@/data/datasets'
 
 export enum IAchievementSource {
     SCAN = 'scan',
@@ -72,23 +73,22 @@ export class AchievementItem implements IAchievementItem {
     }
     get amos() {
         if (this._amos) return Promise.resolve(this._amos)
-        const achievementsAmos = import('@/generated/amos-data/amos/achievements/index')
-        const goalMap = import('@/views/Achievement/goalMap')
-        const achPartialAmos = import('@/generated/amos-data/amos/achievements/partial')
-        return Promise.all([achievementsAmos, achPartialAmos, goalMap]).then(
-            ([{ default: achievementsAmos }, { default: achPartialAmos }, { goalMap }]) => {
-                const goalId = goalMap[this.id]
-                const amos = achievementsAmos
-                    .find((cat) => cat.id === goalId)
-                    ?.achievements.find((ach) => ach.id === this.id)
-                if (!amos) {
-                    throw new Error(`Achievement ${this.id} not found`)
-                }
-                this._amos = amos
-                this._part = achPartialAmos[this.id] || []
-                return this._amos
-            },
-        )
+        // 数据经 data-impl 缝供给（main.ts pre-mount 已 loadAllDatasets），
+        // 同步取 live binding、保持 getter 的 Promise 形态
+        try {
+            const goalId = goalMap[this.id]
+            const amos = achievementsAmos
+                .find((cat) => cat.id === goalId)
+                ?.achievements.find((ach) => ach.id === this.id)
+            if (!amos) {
+                throw new Error(`Achievement ${this.id} not found`)
+            }
+            this._amos = amos
+            this._part = achPartialAmos[this.id] || []
+            return Promise.resolve(this._amos)
+        } catch (e) {
+            return Promise.reject(e)
+        }
     }
     get goalId() {
         return this.amos.then((amos) => amos.categoryId)

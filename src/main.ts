@@ -6,7 +6,7 @@ import resources, { setResourcesAndUpdateInfo } from './resources'
 // singlefile 指向 './resource-singlefile.ts'（?gzip 内联资源，RES_NAMES 自检在模块内）
 import { defaultResources } from 'resource-impl'
 import { loadAllDatasets, resetDatasets } from '@/data/datasets'
-import { dismissDataLoadError, showDataLoadError, unloadSkeleton } from '@/data/load-error'
+import { dismissDataLoadError, showDataLoadError } from '@/data/load-error'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import View from '@/views/View.vue'
 import { store, currentUser, options } from './store'
@@ -106,8 +106,6 @@ let mounted = false
     if (vueload) {
         vueload.classList.add('hide')
         setTimeout(() => vueload.remove(), 1200)
-    } else {
-        unloadSkeleton()
     }
 })()
 

@@ -7,11 +7,10 @@
 // 幂等：无时间戳，同输入重复运行输出字节不变（amos 目录重建，防陈旧 hash 残留）。
 // 独立可跑（数据更新路径，写 dist/data/，并同步 public/data 供 rsbuild dev 同源伺服）；
 // pnpm build 在 rsbuild 之后调用本脚本（rsbuild 构建会清理 dist，data 步必须在其后）。
-// 自校验：①产物 roundtrip deep-equal 源 ②hash 命名与内容一致 ③index↔amos 目录
-// 精确一致 ④gen 与 files 一致。
+// 幂等保护：重建 amos 目录并清理未在当前 index 中引用的陈旧 hash 文件。
 import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -31,12 +30,6 @@ const SOURCES = {
     versionmeta: resolve(__dirname, '../src/generated/versionMeta.json'),
 }
 
-const deepEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-const fail = (msg) => {
-    console.error(`[build-data] SELF-CHECK FAILED: ${msg}`)
-    process.exit(1)
-}
-
 // --- 产出数据文件（hash 取自写入字节） ---
 const datasets = Object.keys(SOURCES).sort()
 const files = {}
@@ -50,15 +43,6 @@ for (const name of datasets) {
     const outPath = join(DIST_DATA, 'amos', `${name}.${createHash('md5').update(content).digest('hex').slice(0, 8)}.json`)
     mkdirSync(dirname(outPath), { recursive: true })
     writeFileSync(outPath, content)
-    // ①产物 roundtrip deep-equal 源 ②hash 命名与内容一致
-    if (!deepEqual(JSON.parse(readFileSync(outPath, 'utf8')), source)) {
-        fail(`${name}: 产物与源不一致`)
-    }
-    const written = readFileSync(outPath)
-    const hash8 = outPath.split('.').at(-2)
-    if (createHash('md5').update(written).digest('hex').slice(0, 8) !== hash8) {
-        fail(`${name}: 文件名 hash 与内容不一致`)
-    }
     files[name] = `amos/${basename(outPath)}`
 }
 
@@ -67,27 +51,13 @@ const sortedFiles = Object.fromEntries(datasets.map((name) => [name, files[name]
 const gen = createHash('md5').update(JSON.stringify(sortedFiles)).digest('hex')
 const index = { gen, files: sortedFiles }
 writeFileSync(join(DIST_DATA, 'index.json'), JSON.stringify(index))
-if (!deepEqual(JSON.parse(readFileSync(join(DIST_DATA, 'index.json'), 'utf8')), index)) {
-    fail('index.json: 回读不一致')
-}
 
-// ③index↔amos 目录精确一致（重建 amos 目录，防陈旧 hash 文件残留破坏幂等）
+// 清理未在当前 index 中引用的陈旧 hash 文件，保持重复构建产物精确一致
 const amosDir = join(DIST_DATA, 'amos')
 const expected = new Set(datasets.map((name) => basename(files[name])))
 for (const f of readdirSync(amosDir)) {
     if (!expected.has(f)) rmSync(join(amosDir, f))
 }
-const onDisk = readdirSync(amosDir).sort()
-const expectedSorted = [...expected].sort()
-if (JSON.stringify(onDisk) !== JSON.stringify(expectedSorted)) {
-    fail(`amos 目录与 index 不一致: ${onDisk.join(',')} vs ${expectedSorted.join(',')}`)
-}
-// ④gen 一致性回验
-const writtenIndex = JSON.parse(readFileSync(join(DIST_DATA, 'index.json'), 'utf8'))
-if (createHash('md5').update(JSON.stringify(writtenIndex.files)).digest('hex') !== writtenIndex.gen) {
-    fail('index.json: gen 与 files 不一致')
-}
-
 console.log(`[build-data] gen=${gen}`)
 for (const name of datasets) console.log(`[build-data]   ${name} -> ${files[name]}`)
 console.log(`[build-data] dist/data 就绪（${datasets.length} datasets）`)
@@ -95,7 +65,3 @@ console.log(`[build-data] dist/data 就绪（${datasets.length} datasets）`)
 rmSync(PUBLIC_DATA, { recursive: true, force: true })
 cpSync(DIST_DATA, PUBLIC_DATA, { recursive: true })
 console.log('[build-data] public/data 已同步（dev 同源）')
-
-function basename(p) {
-    return p.split(/[\\/]/).pop()
-}

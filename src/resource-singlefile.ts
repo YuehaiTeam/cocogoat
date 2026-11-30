@@ -2,7 +2,7 @@
 // 运行时经 getBlobWithProgress 的 DecompressionStream 路径解压。
 // 经 'resource-impl' 裸模块缝接入构建（rsbuild.config.ts tools.rspack 按 environment 指向；
 // web 模式指向 src/resource-main.ts），消费方仅取 defaultResources——其余导出为
-// resource-main 的原样透传（requireAsBlob/getBlobWithProgress 单一实现在 resource-main）。
+// resource-main 的原样透传（requireAsBlob 单一实现在 resource-main）。
 // web 模式见 src/resource-main.ts。
 import ortWasm from 'onnxruntime-web/dist/ort-wasm.wasm?gzip'
 import ortWasmMT from 'onnxruntime-web/dist/ort-wasm-threaded.wasm?gzip'
@@ -32,5 +32,5 @@ if (Object.keys(defaultResources).sort().join(',') !== [...RES_NAMES].sort().joi
     throw new Error('resource-singlefile: defaultResources 与 RES_NAMES 不一致')
 }
 
-export { absoluteSizes, getBlobWithProgress, requireAsBlob } from './resource-main'
+export { requireAsBlob } from './resource-main'
 export function useSwResourceChannel() {}

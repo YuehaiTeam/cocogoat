@@ -43,7 +43,7 @@ async function dataIndex() {
 }
 
 const memo = new Map<string, Promise<unknown>>()
-export async function loadDataset<T = unknown>(name: string): Promise<T> {
+async function loadDataset<T = unknown>(name: string): Promise<T> {
     if (!memo.has(name)) {
         memo.set(
             name,

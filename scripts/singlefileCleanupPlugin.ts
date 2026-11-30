@@ -22,7 +22,6 @@ export const singlefileCleanupPlugin = (): RsbuildPlugin => ({
         // 原文语义完全一致，转义不改变运行时行为。html 生成后从产物侧转义为时已晚，
         // 且无法区分真实闭合标签与字符串字面量。
         api.processAssets({ stage: 'dev-tooling', environments: ['singlefile'] }, ({ compilation, sources }) => {
-            if (process.env.COCO_SKIP_ESCAPE) return
             for (const name of Object.keys(compilation.assets)) {
                 if (!name.endsWith('.js')) continue
                 const asset = compilation.assets[name]
@@ -41,6 +40,8 @@ export const singlefileCleanupPlugin = (): RsbuildPlugin => ({
         })
         api.onCloseBuild?.(async () => {
             rmSync(join(api.context.distPath, 'static/favicon.ico'), { force: true })
+            // public/data 仅服务 web/dev 远程数据形态；singlefile 数据已静态内联，不能随 publicDir 残留
+            rmSync(join(api.context.distPath, 'data'), { recursive: true, force: true })
         })
     },
 })

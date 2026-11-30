@@ -137,7 +137,7 @@ registerRoute(new RegExp(`${process.env.BASE_URL}77/(.*)`), new NetworkOnly({ ma
     registerRoute(
         ({ url, request }) => {
             const sameGateway = new URL(url).origin === new URL(origin).origin
-            const cloudSyncPath = /^\/v2\/(qingxin|aether|lumine)(\/|$)/.test(new URL(url).pathname)
+            const cloudSyncPath = /^\/v2\/(qingxin|aether|lumine|memo)(\/|$)/.test(new URL(url).pathname)
             const hasAuth = request.headers.has('authorization')
             return sameGateway && !cloudSyncPath && !hasAuth
         },

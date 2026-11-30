@@ -17,7 +17,6 @@ declare module 'data-impl' {
     export let textmapChs: Record<string, string>
     export let textmapEn: Record<string, string>
     export let versionMeta: typeof versionMetaType
-    export function loadDataset<T = unknown>(name: string): Promise<T>
     export function loadAllDatasets(): Promise<void>
     export function resetDatasets(): void
 }

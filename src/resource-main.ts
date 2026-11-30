@@ -25,7 +25,7 @@ export function useSwResourceChannel() {
     }
 }
 
-export const absoluteSizes = {
+const absoluteSizes = {
     'ort-wasm-simd-threaded.wasm': 6416737,
     'ort-wasm-simd.wasm': 7177826,
     'ort-wasm-threaded.wasm': 5959415,
@@ -36,7 +36,7 @@ export const absoluteSizes = {
     'yas.ort': 8928032,
 } as Record<string, number>
 
-export function getBlobWithProgress(
+function getBlobWithProgress(
     url: string,
     onprogress: (finished: number, total: number) => unknown,
     fallbackSize = 8 * 1024 * 1024, // 8M

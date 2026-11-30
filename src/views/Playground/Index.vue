@@ -197,15 +197,6 @@ src.delete()`)
                 el.src = bloburi
             }
         }
-        const editorChange = (ev: unknown) => {
-            if (typeof ev === 'string') {
-                code.value = ev
-            }
-        }
-        const editorMount = (monaco: any) => {
-            monaco.languages.typescript.javascriptDefaults.addExtraLib(cvdts, 'opencv.d.ts')
-            monaco.languages.typescript.javascriptDefaults.addExtraLib(pldts, 'playground.d.ts')
-        }
         const run = function () {
             let AsyncFunction
             try {

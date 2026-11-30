@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- data-build / data-sw-manifest 占位符由 scripts/swManifestPlugin.ts 在构建期回写；
-     data-timestamp / data-git-* 由 rsbuild html.templateParameters 构建期注入
+<!-- data-build 与 data-timestamp / data-git-* 由 rsbuild html.templateParameters 构建期注入；
+     data-sw-manifest 由 scripts/swManifestPlugin.ts 在 web 构建产物定稿后回写（singlefile 保持空串）
      （构建元信息不进 JS，运行时从 document.documentElement.dataset 读）；
      body 起始的 SKELETON 注释标记由 scripts/skeletonSsgPlugin.ts 注入骨架屏（构建期消费，产物中不保留） -->
 <html
     lang="zh-hans"
-    data-build="__COGOAT_BUILD__"
-    data-sw-manifest="__COGOAT_SW_MANIFEST__"
+    data-build="<%= BUILD %>"
+    data-sw-manifest=""
     data-timestamp="<%= BUILD_TIMESTAMP %>"
     data-git-sha="<%= BUILD_GIT_SHA %>"
     data-git-brc="<%= BUILD_GIT_BRC %>"

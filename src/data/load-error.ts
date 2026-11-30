@@ -36,8 +36,12 @@ const STYLE = `
 #vueload article #coco-data-error button:disabled{opacity:.6;cursor:wait}
 `
 
-const SKELETON_ARTICLE = `<div class="el-skeleton is-animated"><div class="el-skeleton__item el-skeleton__p vl-title is-first"></div><div class="el-skeleton__item el-skeleton__p el-skeleton__paragraph"></div><div class="el-skeleton__item el-skeleton__p el-skeleton__paragraph"></div><div class="el-skeleton__item el-skeleton__p el-skeleton__paragraph"></div><div class="el-skeleton__item el-skeleton__p el-skeleton__paragraph"></div><div class="el-skeleton__item el-skeleton__p el-skeleton__paragraph"></div><div class="el-skeleton__item el-skeleton__p el-skeleton__paragraph"></div><div class="el-skeleton__item el-skeleton__p el-skeleton__paragraph is-last"></div></div>`
+const originalArticleHtml = new WeakMap<HTMLElement, string>()
 
+function restoreArticle(article: HTMLElement) {
+    const html = originalArticleHtml.get(article)
+    if (html !== undefined) article.innerHTML = html
+}
 function ensureErrorStyle() {
     if (document.getElementById('coco-data-error-style')) return
     const style = document.createElement('style')
@@ -55,11 +59,6 @@ function skeletonParts() {
     return { shell, article, title }
 }
 
-/** 卸掉入口骨架（仅 boot 成功收尾时用）。 */
-export function unloadSkeleton() {
-    document.getElementById('vueload')?.remove()
-}
-
 export function dismissDataLoadError() {
     const parts = skeletonParts()
     if (!parts) {
@@ -69,7 +68,7 @@ export function dismissDataLoadError() {
     const { article, title } = parts
     const t = copy()
     if (article.querySelector('#coco-data-error')) {
-        article.innerHTML = SKELETON_ARTICLE
+        restoreArticle(article)
         title.textContent = t.loading
     }
 }
@@ -89,6 +88,7 @@ export function showDataLoadError(onRetry: () => void | Promise<void>) {
         return
     }
     const { article, title } = parts
+    if (!originalArticleHtml.has(article)) originalArticleHtml.set(article, article.innerHTML)
     // header 保持「加载中」壳；只在 article 内容区显示失败
     title.textContent = t.loading
     article.innerHTML = `<div id="coco-data-error"><div class="box"><h1>${t.title}</h1><p>${t.message}</p><button type="button">${t.retry}</button></div></div>`
@@ -96,7 +96,7 @@ export function showDataLoadError(onRetry: () => void | Promise<void>) {
     btn.addEventListener('click', async () => {
         btn.disabled = true
         title.textContent = t.loading
-        article.innerHTML = SKELETON_ARTICLE
+        restoreArticle(article)
         try {
             await onRetry()
         } catch (e) {

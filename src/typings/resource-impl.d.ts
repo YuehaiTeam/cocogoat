@@ -4,12 +4,6 @@
 // singlefile 变体仅 defaultResources 的取值来源不同）。
 declare module 'resource-impl' {
     export const defaultResources: Record<string, string>
-    export const absoluteSizes: Record<string, number>
-    export function getBlobWithProgress(
-        url: string,
-        onprogress: (finished: number, total: number) => unknown,
-        fallbackSize?: number,
-    ): Promise<Blob>
     export function requireAsBlob(names: string[], onprogress: (progress: number) => unknown): Promise<void>
     export function useSwResourceChannel(): void
 }

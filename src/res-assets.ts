@@ -13,5 +13,3 @@ export const RES_NAMES = [
     'ppocr.ort',
     'yas.ort',
 ] as const
-
-export type ResName = (typeof RES_NAMES)[number]

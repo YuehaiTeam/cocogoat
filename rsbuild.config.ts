@@ -115,10 +115,9 @@ export default defineConfig({
         template: './index.html',
         inject: 'body',
         crossorigin: true,
-        // 构建元信息注入 index.html（data-build 仍由 swManifestPlugin 在 processAssets
-        // 'report' 阶段回写占位符——清单 md5 依赖资产定稿名；其余四项构建期已知，
-        // 模板期直接注入即可）。构建元信息先显式做 HTML 属性转义，防止 git msg 破坏属性上下文。
+        // 构建元信息经模板参数注入 index.html；先显式做 HTML 属性转义，防止 git msg 破坏属性上下文。
         templateParameters: {
+            BUILD: escapeHtmlAttribute(build),
             BUILD_TIMESTAMP: escapeHtmlAttribute(String(Date.now())),
             BUILD_GIT_SHA: escapeHtmlAttribute(git.sha),
             BUILD_GIT_BRC: escapeHtmlAttribute(git.brc),
@@ -168,21 +167,17 @@ export default defineConfig({
                     resourceQuery: /raw/,
                     type: 'asset/source',
                 },
-                singlefile
-                    ? {
-                          // `?url&gzip`（singlefile）：gzip -9 后内联为 data:application/gzip;base64
-                          // （运行时 DecompressionStream 解压）
-                          resourceQuery: /gzip/,
-                          type: 'javascript/auto',
-                          use: [{ loader: gzipLoaderPath }],
-                      }
-                    : {
-                          // `?url`（含 `?url&gzip`、`?url&nolocal`）：web 构建一律发射为文件 URL；
-                          // gzip data-url 化仅 singlefile
-                          resourceQuery: /url/,
-                          type: 'asset/resource',
-                          generator: { filename: 'static/assets/[name].[contenthash:8][ext]' },
-                      },
+                // `?url`（含 `?url&gzip`、`?url&nolocal`）：web 构建一律发射为文件 URL；
+                // gzip data-url 化仅 singlefile（由下方唯一的前置 gzip 规则处理）
+                ...(singlefile
+                    ? []
+                    : [
+                          {
+                              resourceQuery: /url/,
+                              type: 'asset/resource',
+                              generator: { filename: 'static/assets/[name].[contenthash:8][ext]' },
+                          },
+                      ]),
             ]
             if (singlefile) {
                 // 关闭 splitChunks：worker 子编译会继承该配置——内联 worker 必须单 chunk
@@ -276,9 +271,7 @@ export default defineConfig({
     plugins: [
         pluginVue(),
         pluginSass(),
-        swManifestPlugin({ assetPrefix, build }),
-        // singlefile：无预缓存语义，swManifestPlugin 退化为仅回写占位符（data-sw-manifest=""）
-        swManifestPlugin({ assetPrefix, build, environment: 'singlefile', emitManifest: false }),
+        swManifestPlugin({ assetPrefix }),
         skeletonSsgPlugin(),
     ],
     environments: {
@@ -302,7 +295,6 @@ export default defineConfig({
                 distPath: { root: 'dist', js: 'static', jsAsync: 'static' },
                 filename: { js: 'sw.js' },
                 filenameHash: false,
-                copy: resourceCopy(),
             },
             tools: {
                 // sw 不产出 HTML

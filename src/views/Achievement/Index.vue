@@ -592,6 +592,7 @@ export default defineComponent({
                         if (!fa && fb) return -1
                         return ret
                     })
+                    // eslint-disable-next-line vue/no-side-effects-in-computed-properties -- 既有行为：首次排序后固定顺序，勾选完成时不让条目跳动
                     firstSort.value = data.map((e) => e.id)
                 } else {
                     // sort by firstsort to avoid item disappear on click finish

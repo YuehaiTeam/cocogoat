@@ -9,7 +9,17 @@ const versionMap = Object.entries(versionMeta).reduce(
     {} as Record<number, number>,
 )
 export const versionDateMap = {
-    5.8: new Date('2025-07-30'),
+    7.2: new Date('2026-11-04'),
+    7.1: new Date('2026-09-23'),
+    7.0: new Date('2026-08-12'),
+    6.7: new Date('2026-07-01'),
+    6.6: new Date('2026-05-20'),
+    6.5: new Date('2026-04-08'),
+    6.4: new Date('2026-02-25'),
+    6.3: new Date('2026-01-14'),
+    6.2: new Date('2025-12-03'),
+    6.1: new Date('2025-10-22'),
+    6.0: new Date('2025-09-10'),
     5.7: new Date('2025-06-18'),
     5.6: new Date('2025-05-07'),
     5.3: new Date('2025-01-01'),

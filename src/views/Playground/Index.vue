@@ -14,15 +14,7 @@
         </div>
     </div>
     <div v-else :class="$style.main">
-        <MonacoEditor
-            :class="$style.left"
-            theme="vs-dark"
-            language="javascript"
-            :value="code"
-            :amdRequire="amdRequire"
-            @change="editorChange"
-            @editor-will-mount="editorMount"
-        />
+        <div ref="editorEl" :class="$style.left"></div>
         <div :class="$style.right">
             <div class="preview">
                 <div>
@@ -71,82 +63,83 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment,@typescript-eslint/no-explicit-any */
 import { init as initOcr } from '@/modules/ocr'
 import { init as initYas } from '@/modules/yas'
-import { requireAsBlob, speedTest } from '@/resource-main'
+import { requireAsBlob } from 'resource-impl'
 import { hasSIMD } from '@/utils/compatibility'
 import { getCV, cvTranslateError, toIMat, fromIMat } from '@/utils/cv'
-import { h, defineComponent, ref, watch, onMounted, onBeforeUnmount } from 'vue'
-import MonacoEditor from 'vue-monaco'
+import { defineComponent, ref, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
+import { getMonacoWorker } from './monacoWorkers'
 import cvdts from './opencv.d.ts.txt?raw'
 import pldts from './playground.d.ts.txt?raw'
 import * as achievementScanner from '@/views/AchievementScanner/scanner/scanner.worker.expose'
 import * as artifactScanner from '@/views/ArtifactScanner/scanner/scanner.expose'
 import { IMatFromImageElement, toCanvas } from '@/utils/IMat'
 import { initMap } from '../ArtifactScanner/scanner/map'
-import achevementsAmos from '@/generated/amos-data/amos/achievements'
-import charactersAmos from '@/generated/amos-data/amos/characters'
-import artifactAmos from '@/generated/amos-data/amos/artifacts'
+import { achievementsAmos as achevementsAmos, charactersAmos, artifactAmos } from '@/data/datasets'
 import { initAchievementMap } from '../AchievementScanner/scanner/achievementsList'
 import { i18n } from '@/i18n'
-import { cloneDeep } from 'lodash-es'
-MonacoEditor.render = () => h('div')
+import * as _ from 'lodash-es'
 export default defineComponent({
-    components: {
-        MonacoEditor,
-    },
     setup() {
         const code = ref(`const src = cv.imread(cv_in)
 cv.imshow(cv_canvas,src)
 src.delete()`)
         const progress = ref(0)
         const progressText = ref('')
-        const amdRequire = ref(null as any)
+        const editorEl = ref(null as HTMLElement | null)
         const loading = ref(true)
         const imgel = new Image()
         const imgel2 = new Image()
         const imgsrc = ref('')
         const imgsrc2 = ref('')
         const cvsel = ref(null as HTMLCanvasElement | null)
-        function loadScript(src: string) {
-            return new Promise((resolve, reject) => {
-                const script = document.createElement('script')
-                script.src = src
-                script.onload = resolve
-                script.onerror = reject
-                document.head.appendChild(script)
-            })
-        }
+        // monaco 0.56 的类型走 exports 解析（tsconfig moduleResolution: bundler）
+        let editor: {
+            getValue(): string
+            setValue(value: string): void
+            onDidChangeModelContent(fn: () => void): unknown
+        } | null = null
         onMounted(async () => {
-            const [race, all] = speedTest()
             const ortWasm = hasSIMD ? 'ort-wasm-simd.wasm' : 'ort-wasm.wasm'
             const ocvWasm = hasSIMD ? 'opencv-simd.wasm' : 'opencv-normal.wasm'
-            await race
-            await requireAsBlob(
-                [ortWasm, ocvWasm, 'ppocr.ort', 'yas.ort'],
-                (e) => {
-                    progress.value = e
-                },
-                all,
-            )
+            await requireAsBlob([ortWasm, ocvWasm, 'ppocr.ort', 'yas.ort'], (e) => {
+                progress.value = e
+            })
             progressText.value = '应用初始化'
             const [cv] = await Promise.all([getCV(), initOcr()])
             await initYas()
+            // monaco ESM 本地化：编辑器主模块与 worker 都走打包产物（Playground 路由懒加载 chunk）。
+            // 0.56 的默认入口(esm/vs/index.js)不含语言服务贡献点，typescript 补全需显式引入；
+            // worker 按 label 路由（editor 主 worker / typescript 语言服务 worker），
+            // 均经 corsWorker 包装——生产 CDN 跨域时走 blob+importScripts（与 scanner worker 同机制）
+            self.MonacoEnvironment = {
+                getWorker: (_module: string, label: string) => getMonacoWorker(label),
+            }
+            const monaco = await import('monaco-editor')
+            // monaco 0.56：javascriptDefaults 由 ts contribution 模块直接导出
+            const tsDefaults = await import('monaco-editor/language/typescript/monaco.contribution.js')
+            // playground 脚本依赖 window._（本地 lodash）
             // @ts-ignore
-            const webpackJsonp = window.define
-            try {
-                // @ts-ignore
-                window.require.reset()
-            } catch (e) {}
-            const monacoBase = 'https://lf3-cdn-tos.bytecdntp.com/cdn/expire-1-M/monaco-editor/0.31.1/min/vs'
-            await Promise.all([
-                loadScript(monacoBase + '/loader.min.js'),
-                loadScript('https://lf3-cdn-tos.bytecdntp.com/cdn/expire-1-M/lodash.js/4.17.21/lodash.min.js'),
-            ])
-            // @ts-ignore
-            window.define.push = webpackJsonp.push
-            // @ts-ignore
-            window.define.webpackJsonp = webpackJsonp
-            // @ts-ignore
-            amdRequire.value = window.require
+            window._ = _
+            // loading 置 false 后 editorEl 所在的 v-else 分支才渲染，需 nextTick 等 DOM 就绪
+            loading.value = false
+            await nextTick()
+            if (editorEl.value) {
+                const created = monaco.editor.create(editorEl.value, {
+                    value: code.value,
+                    language: 'javascript',
+                    theme: 'vs-dark',
+                    automaticLayout: true,
+                })
+                editor = created
+                created.onDidChangeModelContent(() => {
+                    const value = created.getValue()
+                    if (typeof value === 'string' && value !== code.value) {
+                        code.value = value
+                    }
+                })
+            }
+            tsDefaults.javascriptDefaults.addExtraLib(cvdts, 'opencv.d.ts')
+            tsDefaults.javascriptDefaults.addExtraLib(pldts, 'playground.d.ts')
             // @ts-ignore
             window.c = {
                 achievement: achievementScanner.W,
@@ -156,13 +149,11 @@ src.delete()`)
                 toCanvas,
                 IMatFromImageElement,
             }
-            amdRequire.value.config({ paths: { vs: monacoBase } })
-            loading.value = false
             // @ts-ignore
             window.cv = cv
             // @ts-ignore
             window.cvTranslateError = cvTranslateError
-            const i18nAmos = cloneDeep(i18n.amos)
+            const i18nAmos = _.cloneDeep(i18n.amos)
             initMap({
                 map: artifactAmos,
                 params: i18n.atifactParams,
@@ -170,6 +161,12 @@ src.delete()`)
                 amos: i18nAmos,
             })
             initAchievementMap(achevementsAmos, i18nAmos)
+        })
+        // code ← 编辑器内容变化已在 onDidChangeModelContent 中同步；此处处理反向（iframe postMessage 等外部赋值）
+        watch(code, (v) => {
+            if (editor && editor.getValue() !== v) {
+                editor.setValue(v)
+            }
         })
         watch(
             () => cvsel.value,
@@ -199,15 +196,6 @@ src.delete()`)
                 sr.value = bloburi
                 el.src = bloburi
             }
-        }
-        const editorChange = (ev: unknown) => {
-            if (typeof ev === 'string') {
-                code.value = ev
-            }
-        }
-        const editorMount = (monaco: any) => {
-            monaco.languages.typescript.javascriptDefaults.addExtraLib(cvdts, 'opencv.d.ts')
-            monaco.languages.typescript.javascriptDefaults.addExtraLib(pldts, 'playground.d.ts')
         }
         const run = function () {
             let AsyncFunction
@@ -266,9 +254,7 @@ src.delete()`)
             imgsrc2,
             cvsel,
             onImageChange,
-            editorChange,
-            editorMount,
-            amdRequire,
+            editorEl,
             file1: ref(null as HTMLInputElement | null),
             file2: ref(null as HTMLInputElement | null),
             run,

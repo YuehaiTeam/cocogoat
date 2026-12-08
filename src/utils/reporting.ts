@@ -4,6 +4,7 @@ import { App } from 'vue'
 import { Router } from 'vue-router'
 import * as Sentry from '@sentry/vue'
 import { ElMessageBox, ElNotification } from 'element-plus'
+import { apibase } from './apibase'
 import 'element-plus/theme-chalk/el-notification.css'
 
 const makeTransformedFetchTransport: typeof Sentry.makeFetchTransport = (options, nativeFetch) => {
@@ -19,6 +20,8 @@ const makeTransformedFetchTransport: typeof Sentry.makeFetchTransport = (options
 export async function init(app: App, router: Router) {
     document.head.appendChild(document.createElement('script')).src =
         'https://hm.baidu.com/hm.js?9fa0c980766e6a8646c0f814aa40b130'
+    // umami 统计 root 走双网关（大文件网关家族已退役）
+    const umamiRoot = await apibase()
     ;((window, website, root) => {
         const {
             screen: { width, height },
@@ -212,21 +215,16 @@ export async function init(app: App, router: Router) {
             document.addEventListener('readystatechange', init, true)
             init()
         }
-    })(window, '8dd6307d-d7ff-4b0a-be63-4e6f9520334e', process.env.VUE_APP_APIBIG)
+    })(window, '8dd6307d-d7ff-4b0a-be63-4e6f9520334e', umamiRoot)
 
     Sentry.init({
         app,
         dsn: process.env.VUE_APP_SENTRY,
         integrations: [Sentry.browserTracingIntegration({ router })],
         tracesSampleRate: 0.5,
-        release: process.env.VUE_APP_GIT_SHA,
+        release: document.documentElement.dataset.gitSha,
         environment: process.env.VUE_APP_SINGLEFILE === 'true' ? 'singlefile' : process.env.NODE_ENV,
-        tracePropagationTargets: [
-            'https://77.cocogoat.cn',
-            'https://77.cocogoat.work',
-            'https://cd1-big.cocogoat.cn',
-            'https://cd2-big.cocogoat.cn:11443',
-        ],
+        tracePropagationTargets: ['https://77.cocogoat.cn', 'https://77.cocogoat.work'],
         transport: makeTransformedFetchTransport,
     })
 }

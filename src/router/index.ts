@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory, createWebHashHistory, RouteRecordRaw } from 'vue-router'
-import { $cocogoat } from '@/bus'
+import { playgroundRoutes } from 'playground-routes'
 const routes: Array<RouteRecordRaw> = [
     /* Main */
     {
@@ -142,22 +142,7 @@ const routes: Array<RouteRecordRaw> = [
             },
         ],
     },
-    {
-        path: '/frames/playground',
-        name: 'frames.playground',
-        component: () => import('@/views/Playground/Index.vue'),
-    },
-    {
-        path: '/extra/playground',
-        component: () => import('@/views/Layout.vue'),
-        children: [
-            {
-                path: '',
-                name: 'extra.playground',
-                component: () => import('@/views/Playground/Frame.vue'),
-            },
-        ],
-    },
+    ...playgroundRoutes,
     /* Tools */
     {
         path: '/extra/achievement-to-seelie',
@@ -192,7 +177,7 @@ const routes: Array<RouteRecordRaw> = [
 ]
 
 const router = createRouter({
-    history: $cocogoat.route === 'hash' ? createWebHashHistory() : createWebHistory('/'),
+    history: process.env.VUE_APP_ROUTER_HASH === 'true' ? createWebHashHistory() : createWebHistory('/'),
     routes,
 })
 declare global {

@@ -1,3 +1,8 @@
+
+由于AI分析认为本工具与多个商业主体有强关联，存在非法获取游戏公司利益的可能，暂停更新。
+
+-----
+
 [English](README_en.md)
 <div align="center">
 

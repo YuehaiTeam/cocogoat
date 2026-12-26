@@ -1,7 +1,7 @@
 import { template } from '@/assets/mihoyoImages/characterIcon'
-import characterAmos from '@/generated/amos-data/amos/characters'
+import { charactersAmos as characterAmos } from '@/data/datasets'
 import { ServiceWorker } from '@/utils/serviceWorker'
-import { WorkerUrl } from '@/utils/corsWorker'
+import { useSwResourceChannel } from 'resource-impl'
 import ProgressNotf from '@/components/ProgressNotf.vue'
 import { h, VNode, ComponentInternalInstance } from 'vue'
 import { ElNotification, NotificationHandle } from 'element-plus'
@@ -11,9 +11,15 @@ const ortWasm = hasSIMD ? 'ort-wasm-simd.wasm' : 'ort-wasm.wasm'
 const ocvWasm = hasSIMD ? 'opencv-simd.wasm' : 'opencv-normal.wasm'
 const resourcesArr = { [ortWasm]: '1.10.0-1', [ocvWasm]: '1.0.5', 'ppocr.ort': '1.0.5', 'yas.ort': '1.0.5' }
 export function loadSW() {
-    const sw = new ServiceWorker(WorkerUrl(/* @worker-url '../../sw/index.ts' 'sw static/sw.js' */), {
-        fallback: '/sw.js',
-        manifest: window.$cocogoat.manifest || '',
+    // SW 已接管时资源走 /_sw/resources/* 通道（回源 static/res/）
+    useSwResourceChannel()
+    // singlefile 本地版无 SW（原为构建期 ifdef 守卫，rsbuild web 构建恒为 'false'）
+    if (process.env.VUE_APP_SINGLEFILE === 'true') {
+        return undefined
+    }
+    // 注册 URL 恒为同源：生产 /sw.js（入口站 stub importScripts 到 CDN 的真 SW）；
+    // 本地 preview 下真 SW 位于 /static/sw.js，冒烟时用 VUE_APP_SW_URL 覆盖
+    const sw = new ServiceWorker(process.env.VUE_APP_SW_URL || '/sw.js', {
         additionalCachedUrls: [...characterAmos.map((c) => template.replace('#', c.key))],
         additionalResources: resourcesArr,
         onprogress(this: ServiceWorker, a, b) {

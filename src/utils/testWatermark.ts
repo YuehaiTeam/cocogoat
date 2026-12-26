@@ -1,7 +1,8 @@
 import { Watermark } from '@pansy/watermark'
 export function installWatermark() {
     const watermark = new Watermark({
-        text: [process.env.VUE_APP_GIT_BRC as string, `#${process.env.VUE_APP_GIT_SHA}`],
+        // 构建元信息从 index.html data-* 读取（不进 JS）
+        text: [document.documentElement.dataset.gitBrc as string, `#${document.documentElement.dataset.gitSha}`],
         monitor: false,
         fontFamily: 'Consolas, monospace',
         gapX: 250,

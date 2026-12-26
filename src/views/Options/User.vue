@@ -27,7 +27,7 @@
                 </template>
                 <template #default="scope">
                     <div style="text-align: right">
-                        <el-button style="width: 35px" @click.prevent.stop="editUser(scope.row)">
+                        <el-button style="width: 35px" @click.prevent.stop="editUser(scope.row as UserRow)">
                             <fa-icon icon="pen-to-square" />
                         </el-button>
                         <el-button
@@ -35,7 +35,7 @@
                             type="danger"
                             style="width: 35px; margin-left: 2px"
                             plain
-                            @click.prevent.stop="delUser(scope.row)"
+                            @click.prevent.stop="delUser(scope.row as UserRow)"
                         >
                             <fa-icon icon="trash-can" />
                         </el-button>
@@ -88,21 +88,22 @@
 import { allUsers, createEmptyStore, currentUser, reloadAllUsers } from '@/store'
 import { i18n } from '@/i18n'
 import { ref, Ref, watch, defineComponent } from 'vue'
-import { ElMessageBox, ElTable } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
+import type { TableInstance } from 'element-plus'
 import { library } from '@fortawesome/fontawesome-svg-core'
 import { faPlus, faPenToSquare, faTrashCan } from '@fortawesome/free-solid-svg-icons'
 import { del, get, set } from '@/store/impl'
 import { characterIcon } from '@/assets/mihoyoImages/characterIcon'
-import characterAmos from '@/generated/amos-data/amos/characters'
+import { charactersAmos as characterAmos } from '@/data/datasets'
 library.add(faPlus, faPenToSquare, faTrashCan)
-type Unpacked<T> = T extends (infer U)[] ? U : T
+type UserRow = { name: string; avatar: string; id: string }
 export default defineComponent({
     setup() {
-        const datatable = ref(null) as Ref<null | typeof ElTable>
+        const datatable = ref(null) as Ref<null | TableInstance>
         watch([datatable, currentUser], () => {
             datatable.value?.setCurrentRow(allUsers.value.find((e) => e.id === currentUser.value))
         })
-        const handleCurrentChange = (e: Unpacked<typeof allUsers.value>) => {
+        const handleCurrentChange = (e: UserRow | null) => {
             if (edit.value.show) return
             if (e && e.id && e.id !== currentUser.value) {
                 currentUser.value = e.id
@@ -124,7 +125,7 @@ export default defineComponent({
                 avatar: 'PlayerGirl',
             }
         }
-        function editUser(user: Unpacked<typeof allUsers.value>) {
+        function editUser(user: UserRow) {
             edit.value = {
                 show: true,
                 edit: user.id,
@@ -177,7 +178,7 @@ export default defineComponent({
             }
             edit.value.show = false
         }
-        async function delUser(user: Unpacked<typeof allUsers.value>) {
+        async function delUser(user: UserRow) {
             try {
                 await ElMessageBox.confirm('真的要删除吗？', '提示')
             } catch (e) {

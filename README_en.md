@@ -53,7 +53,6 @@ A 100% browser-based toolbox for Genshin Impact with every line of code made by 
 This project is based on `TypeScript` and `Vue.js`.  
 Feel free to contribute by creating pull requests or submitting bug reports/feature requests!
 
- - Run locally: `pnpm serve` (Vite)
- - Build locally: `pnpm build` (webpack)
- - Build as a single file: `pnpm build:singlefile` (Vite)
- - You can specify the toolchain with `:vite` or `:webpack`. We recommend `Vite` for development and `webpack` for deployment after testing.
+ - Run locally: `pnpm dev:rsbuild`
+ - Build locally: `pnpm build`
+ - Build as a single file: `pnpm build:singlefile`

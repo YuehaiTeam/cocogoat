@@ -1,4 +1,4 @@
-name: Build SingleFile
+name: Build Singlefile
 on:
   push:
     branches:
@@ -7,8 +7,6 @@ jobs:
   build:
     env:
       BUILD_TYPE: REL
-      SENTRY_URL: ${{ secrets.SENTRY_URL }}
-      SENTRY_KEY: ${{ secrets.SENTRY_KEY }}
     runs-on: ubuntu-latest
     name: Build
     steps:
@@ -20,7 +18,7 @@ jobs:
           rm -rf pack
       - uses: actions/setup-node@v3
         with:
-          node-version: 20
+          node-version: 22
       - uses: szenius/set-timezone@v1.1
         with:
           timezoneLinux: "Asia/Shanghai"
@@ -40,17 +38,18 @@ jobs:
             ${{ runner.os }}-pnpm-store-
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
-      - name: Build
-        run: pnpm build:singlefile      
-      - name: Rename
-        run: mkdir dist/local && mv dist/index.html dist/local/cocogoat-web-local.html
-      - name: Upload package
+      - name: Build singlefile
+        run: pnpm build:singlefile
+      - name: Build Check
+        if: failure()
+        run: |
+          curl -X POST -H "Content-Type: application/json" -d '{"msg_type":"interactive","card":{"config":{"wide_screen_mode":false},"header":{"template":"red","title":{"content":"构建失败通知","tag":"plain_text"}},"elements":[{"tag":"div","text":{"content":"cocogoat-web singlefile 构建失败，请检查错误信息","tag":"lark_md"}}]}}' ${{ secrets.FEISHU_WEBHOOK }}
+      - name: Rename artifact
+        run: |
+          mkdir -p dist/local
+          mv dist/index.html dist/local/cocogoat-web-local.html
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: cocogoat-local
-          path: dist/local/
-      - name: Upload Report
-        uses: actions/upload-artifact@v4
-        with:
-          name: cocogoat-web-report
-          path: dist/report.html
+          path: dist

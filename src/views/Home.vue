@@ -54,6 +54,7 @@
                         </router-link>
 
                         <router-link
+                            v-if="showPlayground"
                             :class="$style.extraOne"
                             style="color: var(--c-text)"
                             :to="{ name: 'extra.playground' }"
@@ -179,7 +180,8 @@ export default defineComponent({
                 }
             },
         )
-        return { ad, please, options, apistatus, clicktxc }
+        const showPlayground = process.env.VUE_APP_SINGLEFILE !== 'true'
+        return { ad, please, options, apistatus, clicktxc, showPlayground }
     },
 })
 </script>

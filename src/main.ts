@@ -1,8 +1,12 @@
-import { App as TypeApp, createApp } from 'vue'
+import { App as TypeApp, createApp, nextTick } from 'vue'
 import App from './App.vue'
 import router from './router'
 import resources, { setResourcesAndUpdateInfo } from './resources'
-import { defaultResources } from './resource-main'
+// 资源实现缝：web/sw 经 bundler alias 指向 './resource-main.ts'，
+// singlefile 指向 './resource-singlefile.ts'（?gzip 内联资源，RES_NAMES 自检在模块内）
+import { defaultResources } from 'resource-impl'
+import { loadAllDatasets, resetDatasets } from '@/data/datasets'
+import { dismissDataLoadError, showDataLoadError } from '@/data/load-error'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import View from '@/views/View.vue'
 import { store, currentUser, options } from './store'
@@ -15,9 +19,7 @@ import Adsense from 'vue-google-adsense/dist/Adsense.min.js'
 
 import type { CocogoatGlobal } from '@/typings/global'
 
-/// #if !SINGLEFILE
 import { loadSW } from '@/utils/serviceWorkerEntrance'
-/// #endif
 
 const app = createApp(App)
 app.use(createPinia())
@@ -47,25 +49,41 @@ declare global {
     }
 }
 
-;(async () => {
+let mounted = false
+;(async function boot() {
+    // 数据分包：amos 数据集 pre-mount 拉取（web 经 /data 网关路径，
+    // singlefile 为静态内联 no-op）——i18n/视图/goalMap/versionMap 派生均依赖其就绪
+    try {
+        await loadAllDatasets()
+    } catch (e) {
+        console.error(e)
+        showDataLoadError(async () => {
+            resetDatasets()
+            await boot()
+        })
+        return
+    }
+    dismissDataLoadError()
+    if (mounted) return
     await initi18n()
-    if (options.value.reporting && process.env.NODE_ENV === 'production' && process.env.VUE_APP_TEST !== 'true') {
+    if (
+        options.value.reporting &&
+        // singlefile 本地版：file:// 直开，baidu/umami/sentry 上报均为外部请求且必然失败
+        //（零外部请求契约），web 行为不变
+        process.env.VUE_APP_SINGLEFILE !== 'true' &&
+        process.env.NODE_ENV === 'production' &&
+        process.env.VUE_APP_TEST !== 'true'
+    ) {
         const { init } = await import('@/utils/reporting')
         init(app, router)
     }
     app.component('FaIcon', FontAwesomeIcon).component('Layout', View).use(router).mount('#toki')
-    if (top === window && !location.href.includes('/frames')) {
-        // Don't sync in iframes
-        initSync()
-    } else if (top !== window && !location.href.includes('/frames')) {
-        document.body.classList.add('layout')
-    }
-    window.$cocogoat = window.$cocogoat || {}
-    const c = {
-        endpoint: '',
-        entrance: '',
-        build: '',
-        route: process.env.VUE_APP_ROUTER_HASH === 'true' ? 'hash' : 'history',
+    mounted = true
+    // window.$cocogoat 必须在 router.isReady() 之前就绪：
+    // isReady 会等首屏异步路由组件 setup 跑完，而 Options/Env.vue
+    // 在 setup 里读 window.$cocogoat.sw；若仍未赋值会抛错导致环境检测页空白。
+    // window.$cocogoat 收敛为纯应用内部全局（loader 时代的外部注入合并已随入口直出删除）
+    window.$cocogoat = {
         app,
         store,
         i18n,
@@ -73,16 +91,21 @@ declare global {
         resources,
         currentUser,
     } as (typeof window)['$cocogoat']
-    Object.assign(c, window.$cocogoat)
-    window.$cocogoat = c
-    window.$cocogoat.onload && window.$cocogoat.onload()
-    /// #if !SINGLEFILE
     window.$cocogoat.sw = loadSW()
-    /// #endif
-    if (window.$cocogoat.entrance) {
-        const indexJsonUrl = window.$cocogoat.entrance
-        const cdnBaseUrl = indexJsonUrl.replace(/\/[^/]*$/, '/')
-        __webpack_public_path__ = cdnBaseUrl
+    // 等首屏路由异步组件就绪再撤骨架，避免「骨架消失 → 路由 chunk 又空等」两次加载感
+    await router.isReady()
+    await nextTick()
+    if (top === window && !location.href.includes('/frames')) {
+        // Don't sync in iframes
+        initSync()
+    } else if (top !== window && !location.href.includes('/frames')) {
+        document.body.classList.add('layout')
+    }
+    // 骨架屏移除（hide 过渡后移除，过渡见 src/skeleton/skeleton.scss）
+    const vueload = document.getElementById('vueload')
+    if (vueload) {
+        vueload.classList.add('hide')
+        setTimeout(() => vueload.remove(), 1200)
     }
 })()
 

@@ -11,8 +11,8 @@
         <div v-elloading="loading" :class="$style.page">
             <el-scrollbar>
                 <el-tabs
-                    :model-value="($route.query.type || 'pc-cn').toString()"
-                    @update:model-value="$router.replace({ query: { type: $event === 'pc-cn' ? undefined : $event } })"
+                    :model-value="(route.query.type || 'pc-cn').toString()"
+                    @update:model-value="router.replace({ query: { type: $event === 'pc-cn' ? undefined : $event } })"
                 >
                     <el-tab-pane v-for="(i, a) in urls" :key="a" :name="a" :label="i.name"></el-tab-pane>
                 </el-tabs>
@@ -198,6 +198,7 @@
 <script lang="ts">
 import '@/styles/actions.scss'
 import { ref, onMounted, defineComponent, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
     faBoxOpen,
     faFileAudio,
@@ -222,21 +223,21 @@ library.add(
     faCalendarPlus,
     faHouseLaptop,
 )
-import { vLoading } from 'element-plus/es/components/loading/src/directive'
+import vLoading from 'element-plus/es/components/loading/src/directive'
 import 'element-plus/theme-chalk/el-loading.css'
 import 'element-plus/theme-chalk/el-notification.css'
 import { urls } from './urls'
-import { useRoute } from 'vue-router'
 export default defineComponent({
     name: 'InstallerIndex',
     directives: {
         elloading: vLoading,
     },
     setup() {
+        const route = useRoute()
+        const router = useRouter()
         const loading = ref(true)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const result = ref<any>({})
-        const route = useRoute()
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const cachedResult = {} as Record<string, any>
         const load = async () => {
@@ -280,6 +281,8 @@ export default defineComponent({
             }
         }
         return {
+            route,
+            router,
             loading,
             result,
             basename,

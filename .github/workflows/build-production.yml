@@ -20,7 +20,7 @@ jobs:
           rm -rf pack
       - uses: actions/setup-node@v3
         with:
-          node-version: 20
+          node-version: 22
       - uses: szenius/set-timezone@v1.1
         with:
           timezoneLinux: "Asia/Shanghai"
@@ -46,26 +46,6 @@ jobs:
         if: failure()
         run: |
           curl -X POST -H "Content-Type: application/json" -d '{"msg_type":"interactive","card":{"config":{"wide_screen_mode":false},"header":{"template":"red","title":{"content":"构建失败通知","tag":"plain_text"}},"elements":[{"tag":"div","text":{"content":"cocogoat-web构建失败，请检查错误信息","tag":"lark_md"}}]}}' ${{ secrets.FEISHU_WEBHOOK }}
-      - name: Upload Report
-        uses: actions/upload-artifact@v4
-        with:
-          name: cocogoat-web-report
-          path: dist/report.html
-      - name: Upload package
-        uses: actions/upload-artifact@v4
-        with:
-          name: cocogoat-web
-          path: dist/
-      - name: Remove unused files
-        run: | 
-          rm -rf dist/assets/*.wasm
-          rm -rf dist/assets/*.ort
-          rm -rf dist/index.html
-          rm -rf dist/report.html
-      - name: Keep index.json
-        run: mkdir distindex && mv dist/index.json ./distindex/index.json && cp distindex/index.json ./distindex/pre.json
-      - name: Check for A/B test
-        run: ((git log -1 --pretty=%B | grep -F '[ab]' >/dev/null 2>&1) && rm ./distindex/index.json) || echo "This build will be published FULLY!!"
       - name: Deploy static files
         uses: TencentCloud/cos-action@v1
         with:
@@ -80,16 +60,6 @@ jobs:
         if: failure()
         run: |
           curl -X POST -H "Content-Type: application/json" -d '{"msg_type":"interactive","card":{"config":{"wide_screen_mode":false},"header":{"template":"red","title":{"content":"构建失败通知","tag":"plain_text"}},"elements":[{"tag":"div","text":{"content":"cocogoat-web构建成功但部署失败，请检查错误信息","tag":"lark_md"}}]}}' ${{ secrets.FEISHU_WEBHOOK }}
-      - name: Deploy index.json
-        uses: TencentCloud/cos-action@v1
-        with:
-          secret_id: ${{ secrets.COS_ID }}
-          secret_key: ${{ secrets.COS_KEY }}
-          cos_bucket: ${{ secrets.COS_BUCKET }}
-          cos_region: ${{ secrets.COS_REGION }}
-          local_path: distindex
-          remote_path: /
-          clean: false
       - name: Notification
         run: |
           curl -X POST -H "Content-Type: application/json" -d '{"msg_type":"interactive","card":{"config":{"wide_screen_mode":false},"header":{"template":"turquoise","title":{"content":"构建成功通知","tag":"plain_text"}},"elements":[{"tag":"div","text":{"content":"cocogoat-web已构建并部署成功","tag":"lark_md"}}]}}' ${{ secrets.FEISHU_WEBHOOK }}

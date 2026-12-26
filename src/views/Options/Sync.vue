@@ -32,7 +32,7 @@
                         plain
                         style="float: right"
                         @click="
-                            $router.replace({
+                            router.replace({
                                 params: {
                                     app: 'cocogoat',
                                 },
@@ -49,7 +49,7 @@
                             type="danger"
                             style="width: 35px; margin-left: 2px"
                             plain
-                            @click="delprovider(scope.row)"
+                            @click="delprovider(scope.row as IProviderItem)"
                         >
                             <fa-icon icon="trash-can" />
                         </el-button>
@@ -96,7 +96,7 @@
             :close-on-press-escape="false"
             :close-on-click-modal="false"
             @close="
-                $router.replace({
+                router.replace({
                     params: {},
                 })
             "
@@ -107,7 +107,7 @@
                     size="large"
                     style="width: 100%"
                     @update:model-value="
-                        $router.replace({
+                        router.replace({
                             params: {
                                 app: $event,
                             },
@@ -216,6 +216,7 @@ export default defineComponent({
             disabled: '暂停服务',
         } as Record<string, string>
         return {
+            router,
             syncProviders,
             syncStatus,
             providerInstallerList,

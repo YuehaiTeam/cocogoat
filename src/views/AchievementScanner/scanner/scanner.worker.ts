@@ -1,14 +1,14 @@
 import { Remote, wrap } from 'comlink'
 import type { W } from './scanner.worker.expose'
 import resources from '@/resources'
-import { requireAsBlob, speedTest } from '@/resource-main'
-import { WorkerMacro } from '@/utils/corsWorker'
+import { requireAsBlob } from 'resource-impl'
+import { Worker } from '@/utils/corsWorker'
 import { hasSIMD } from '@/utils/compatibility'
-import achevementsAmos from '@/generated/amos-data/amos/achievements/index'
+import { achievementsAmos as achevementsAmos } from '@/data/datasets'
 import { i18n } from '@/i18n'
 import { cloneDeep } from 'lodash-es'
 export function createWorker() {
-    const _worker = WorkerMacro(/* @worker './scanner.worker.expose.ts' */)
+    const _worker = new Worker(new URL('./scanner.worker.expose.ts', import.meta.url))
     const worker = wrap(_worker) as Remote<typeof W>
     return { worker, _worker }
 }
@@ -32,11 +32,9 @@ export function initScanner() {
     w2.addEventListener('error', workerErrorHandler)
     const initPromise = (async () => {
         try {
-            const [race, all] = speedTest()
             const ortWasm = hasSIMD ? 'ort-wasm-simd.wasm' : 'ort-wasm.wasm'
             const ocvWasm = hasSIMD ? 'opencv-simd.wasm' : 'opencv-normal.wasm'
-            await race
-            await requireAsBlob([ortWasm, ocvWasm, 'ppocr.ort'], (e) => progressHandler(e), all)
+            await requireAsBlob([ortWasm, ocvWasm, 'ppocr.ort'], (e) => progressHandler(e))
             const i18nAmos = cloneDeep(i18n.amos)
             await Promise.all([
                 workerCV.setResources(resources),

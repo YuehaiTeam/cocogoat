@@ -1,0 +1,76 @@
+// 骨架屏样式（构建期内联进 index.html，不引入 element-plus 运行时）。
+// 对齐旧 loader：theme + 全量 layout.scss + loader/#vueload 规则。
+// element-plus el-skeleton CSS 由 skeletonSsgPlugin 以文件内容拼接内联（sass 不会内联纯 CSS @import）。
+@import '../style/theme.scss';
+@import '../views/layout.scss';
+
+html,
+body {
+    margin: 0;
+}
+#vueload {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 8888;
+    transition: all 0.4s;
+    &.hide {
+        opacity: 0;
+        pointer-events: none;
+        transition-delay: 0.6s;
+    }
+    article {
+        min-height: 100vh;
+        padding-top: 50px;
+        padding-left: 80px;
+        box-sizing: border-box;
+        overflow: hidden;
+        background: var(--c-background);
+        .el-skeleton {
+            padding: 35px;
+            box-sizing: border-box;
+            --el-fill-color-darker: #e6e8eb;
+            --el-border-radius-base: 4px;
+            --el-skeleton-color: #ddd;
+            --el-skeleton-to-color: var(--el-fill-color-darker);
+        }
+        .vl-title {
+            height: 65px;
+        }
+    }
+    .vl-header-title {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 50px;
+        line-height: 50px;
+        font-size: 20px;
+        padding-left: 100px;
+    }
+}
+
+.m #vueload {
+    article {
+        box-sizing: border-box;
+        padding-bottom: 55px;
+        padding-left: 0;
+        .vl-title {
+            width: 100%;
+        }
+    }
+    .vl-header-title {
+        padding-left: 60px;
+    }
+}
+
+.dark #vueload {
+    background: #141414;
+    article {
+        .el-skeleton {
+            --el-skeleton-color: #444;
+            --el-skeleton-to-color: #222;
+        }
+    }
+}

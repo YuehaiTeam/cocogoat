@@ -1,37 +1,31 @@
-import ortWasm from 'onnxruntime-web/dist/ort-wasm.wasm?url&nolocal'
-import ortWasmMT from 'onnxruntime-web/dist/ort-wasm-threaded.wasm?url&nolocal'
-import ortWasmSIMD from 'onnxruntime-web/dist/ort-wasm-simd.wasm?url&gzip'
-import ortWasmSIMDMT from 'onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url&nolocal'
-
-import cvWasmNormal from '@/plugins/opencv/opencv-normal.wasm?url&nolocal'
-import cvWasmSimd from '@/plugins/opencv/opencv-simd.wasm?url&gzip'
-
-import ocrModel from '@/plugins/ocr/ppocr.ort?url&gzip'
-import yasModel from '@/plugins/yas/yas.ort?url&gzip'
-
-import resources, { IResourceItem, resourceInfo, setResources } from '@/resources'
-import testResources from '@/../resources.json'
+// 资源供给（web 模式）：
+// 大 blob 全部来自自有 CDN 路径 ${BASE_URL}static/res/<name>（稳定文件名，rsbuild output.copy 产出）。
+// singlefile 经 bundler alias 使用 src/resource-singlefile.ts（?gzip 内联）。
+import resources, { setResources } from './resources'
+import { RES_NAMES } from './res-assets'
 import { ElMessageBox } from 'element-plus'
 import 'element-plus/theme-chalk/el-overlay.css'
 import 'element-plus/theme-chalk/el-message-box.css'
 
-function absoluteify(url: string) {
-    if (url.startsWith('data:') || url.startsWith('blob:')) return url
-    return new URL(url, location.href).href.replace('?url', '').replace('?url&nolocal', '')
+// SW 已接管时走 /_sw/resources/*（SW 侧回源 ${BASE_URL}static/res/ 并 CacheFirst），
+// 否则直连资源路径。worker 上下文无 navigator.serviceWorker，自然落到直连分支。
+const resourceBase =
+    typeof navigator !== 'undefined' && navigator.serviceWorker?.controller
+        ? '/_sw/resources/'
+        : `${process.env.BASE_URL}static/res/`
+
+export const defaultResources = Object.fromEntries(RES_NAMES.map((name) => [name, resourceBase + name]))
+
+/** SW 已接管时把资源通道切换到 /_sw/resources/*（SW 侧回源 static/res/ 并 CacheFirst）。
+ * 供 serviceWorkerEntrance 在应用启动后调用——此刻 controller 一定就绪，
+ * 早于该时机的模块求值阶段 controller 尚不可靠。 */
+export function useSwResourceChannel() {
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+        setResources(Object.fromEntries(RES_NAMES.map((name) => [name, `/_sw/resources/${name}`])))
+    }
 }
 
-export const defaultResources = {
-    'ort-wasm-simd-threaded.wasm': absoluteify(ortWasmSIMDMT),
-    'ort-wasm-simd.wasm': absoluteify(ortWasmSIMD),
-    'ort-wasm-threaded.wasm': absoluteify(ortWasmMT),
-    'ort-wasm.wasm': absoluteify(ortWasm),
-    'opencv-normal.wasm': absoluteify(cvWasmNormal),
-    'opencv-simd.wasm': absoluteify(cvWasmSimd),
-    'ppocr.ort': absoluteify(ocrModel),
-    'yas.ort': absoluteify(yasModel),
-} as Record<string, string>
-
-export const absoluteSizes = {
+const absoluteSizes = {
     'ort-wasm-simd-threaded.wasm': 6416737,
     'ort-wasm-simd.wasm': 7177826,
     'ort-wasm-threaded.wasm': 5959415,
@@ -42,73 +36,7 @@ export const absoluteSizes = {
     'yas.ort': 8928032,
 } as Record<string, number>
 
-export function speedTest() {
-    if (window && navigator && navigator.serviceWorker && navigator.serviceWorker.controller) {
-        const swResUrls = {} as typeof resources
-        Object.keys(defaultResources).forEach((key) => {
-            swResUrls[key] = `/_sw/resources/${key}`
-        })
-        setResources(swResUrls)
-        return []
-    }
-    if (process.env.VUE_APP_LOCALRES === 'true' && window && !location.href.includes('forceCDN')) {
-        return []
-    }
-    // group testresources by tag
-    const testResourcesByTag = testResources.reduce(
-        (acc, item) => {
-            const tag = item.tag
-            if (!acc[tag]) {
-                acc[tag] = []
-            }
-            acc[tag].push(item)
-            return acc
-        },
-        {} as Record<string, IResourceItem[]>,
-    ) as Record<string, IResourceItem[]>
-    // test each tag
-    const allPromises = [] as Promise<IResourceItem>[]
-    const waitPromises = [] as Promise<IResourceItem>[]
-    for (const tag of Object.keys(testResourcesByTag)) {
-        const items = testResourcesByTag[tag]
-        const promises = items.map((item) =>
-            (async () => {
-                const ret = await fetch((item.prefix || '') + item.test, {
-                    method: 'HEAD',
-                    mode: 'cors',
-                })
-                if (!ret.ok) {
-                    throw new Error(`${item.test} is not available`)
-                }
-
-                const r1 = { ...item.resources }
-                for (const key of Object.keys(r1)) {
-                    resourceInfo[key].urls.push((item.prefix || '') + r1[key])
-                }
-                return item
-            })(),
-        )
-        allPromises.push(
-            Promise.any(promises).then((item) => {
-                const r1 = { ...item.resources }
-                for (const key of Object.keys(r1)) {
-                    r1[key] = (item.prefix || '') + r1[key]
-                }
-                setResources(r1)
-                return item
-            }),
-        )
-        waitPromises.push(...promises)
-    }
-    return [Promise.allSettled(allPromises), Promise.allSettled(waitPromises)]
-}
-declare global {
-    interface Window {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        pako: any
-    }
-}
-export function getBlobWithProgress(
+function getBlobWithProgress(
     url: string,
     onprogress: (finished: number, total: number) => unknown,
     fallbackSize = 8 * 1024 * 1024, // 8M
@@ -171,11 +99,7 @@ export function getBlobWithProgress(
         xhr.send()
     })
 }
-export async function requireAsBlob(
-    names: string[],
-    onprogress: (progress: number) => unknown,
-    allSettled?: Promise<unknown>,
-) {
+export async function requireAsBlob(names: string[], onprogress: (progress: number) => unknown) {
     const urls = names
         .map((name) => ({
             name,
@@ -186,41 +110,16 @@ export async function requireAsBlob(
     const sendProgress = () => {
         onprogress(Math.round((urls.reduce((acc, item) => acc + item.progress, 0) / urls.length) * 9999) / 100)
     }
-    const promises = urls.map((obj) => {
-        const { name, url } = obj
-        function loadUrl() {
-            const allUrls = [url, ...resourceInfo[name].urls]
-            while (allUrls[0] === allUrls[1]) {
-                allUrls.shift()
-            }
-            return allUrls
-        }
-        return (async function (name): Promise<{ name: string; blob: Blob }> {
-            let allUrls = loadUrl()
-            let failTimes = 0
-            let url: string | undefined
-            while ((url = allUrls.shift())) {
-                try {
-                    const blob = await getBlobWithProgress(
-                        url,
-                        (finished, total) => {
-                            obj.progress = Math.min(finished / total, 1)
-                            sendProgress()
-                        },
-                        absoluteSizes[name],
-                    )
-                    return { name, blob }
-                } catch (e) {
-                    if (failTimes === 0) {
-                        allSettled && (await allSettled)
-                        allUrls = loadUrl().filter((u) => u !== url)
-                    }
-                    failTimes++
-                    console.error('资源加载失败, 重试：', e)
-                }
-            }
-            throw new Error('资源加载失败')
-        })(name)
+    const promises = urls.map(async (item) => {
+        const blob = await getBlobWithProgress(
+            item.url,
+            (finished, total) => {
+                item.progress = Math.min(finished / total, 1)
+                sendProgress()
+            },
+            absoluteSizes[item.name],
+        )
+        return { name: item.name, blob }
     })
     const ret = await Promise.all(promises)
     for (const item of ret) {

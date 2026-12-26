@@ -3,7 +3,7 @@
     "files": ["index.ts"],
 
     "compilerOptions": {
-        "types": ["webpack-env", "serviceworker"],
+        "types": ["serviceworker"],
         "lib": ["esnext"]
     }
 }

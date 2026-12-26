@@ -5,11 +5,13 @@
 import dayjs from 'dayjs'
 export default {
     setup() {
-        const build = dayjs(Number(process.env.VUE_APP_TIMESTAMP))
-        const gitsha = process.env.VUE_APP_GIT_SHA
-        const gitmsg = (process.env.VUE_APP_GIT_MSG || '') as string
+        // 构建元信息不进 JS（可复现前提），从 index.html 的 data-* 读取
+        const meta = document.documentElement.dataset
+        const build = dayjs(Number(meta.timestamp))
+        const gitsha = meta.gitSha
+        const gitmsg = (meta.gitMsg || '') as string
         return {
-            buildTime: process.env.VUE_APP_BUILD,
+            buildTime: meta.build,
             buildDesc: `#${gitsha} - ${build.format('YYYY-MM-DD HH:mm:ss')}${
                 gitmsg ? `<br/ >` + gitmsg.replace(/\n/g, '<br>') : ''
             }`,

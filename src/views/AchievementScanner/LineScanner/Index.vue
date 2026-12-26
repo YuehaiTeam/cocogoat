@@ -26,23 +26,26 @@
                     </div>
                     <button v-if="images.length > 0" @click="step++">识别</button>
                 </div>
-                <div v-elloading="loading" class="list">
-                    <DynamicScroller
-                        :items="images"
-                        :min-item-size="52"
-                        :custom-scrollbar="CustomElScrollVue"
-                        class="scroller"
-                        key-field="id"
-                    >
-                        <template #before>
-                            <el-empty v-if="images.length <= 0" description="请添加图片" />
-                        </template>
-                        <template v-slot="{ item: i, active }">
-                            <DynamicScrollerItem :item="i" :active="active" :size-dependencies="[]">
-                                <img :src="i.src" />
-                            </DynamicScrollerItem>
-                        </template>
-                    </DynamicScroller>
+                <div v-elloading="!!loading" class="list">
+                    <CustomElScroll ref="customScroll">
+                        <DynamicScroller
+                            :items="images"
+                            :min-item-size="52"
+                            page-mode
+                            :scroll-parent="getScrollEl"
+                            class="scroller"
+                            key-field="id"
+                        >
+                            <template #before>
+                                <el-empty v-if="images.length <= 0" description="请添加图片" />
+                            </template>
+                            <template v-slot="{ item: i, active }">
+                                <DynamicScrollerItem :item="i" :active="active" :size-dependencies="[]">
+                                    <img :src="i.src" />
+                                </DynamicScrollerItem>
+                            </template>
+                        </DynamicScroller>
+                    </CustomElScroll>
                 </div>
             </div>
             <div v-if="step === 2" class="step2">
@@ -74,13 +77,13 @@ import { getScannerInstance } from '../scanner/scanner.worker'
 import type { IAScannerData, IAScannerFaild } from '../scanner/scanner'
 
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css'
-import CustomElScrollVue from '@/components/ElCustomScroll.vue'
-import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller/src/index'
+import CustomElScroll from '@/components/ElCustomScroll.vue'
+import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'
 
 import { library } from '@fortawesome/fontawesome-svg-core'
 import { faInbox } from '@fortawesome/free-solid-svg-icons'
 
-import { vLoading } from 'element-plus/es/components/loading/src/directive'
+import vLoading from 'element-plus/es/components/loading/src/directive'
 import 'element-plus/theme-chalk/el-loading.css'
 import fastq from 'fastq'
 import { useRoute } from 'vue-router'
@@ -95,16 +98,21 @@ export default defineComponent({
         FloatContent,
         DynamicScroller,
         DynamicScrollerItem,
+        CustomElScroll,
     },
     directives: {
         elloading: vLoading,
     },
     setup() {
+        const customScroll = ref()
+        const getScrollEl = () => customScroll.value?.getCustomScrollEl() ?? undefined
         const load = ref(false)
         const loading = ref(false)
         const step = ref(1)
         if (!ocrCompatible) {
             return {
+                customScroll,
+                getScrollEl,
                 load,
                 step: 0,
                 recognized: {
@@ -244,7 +252,6 @@ export default defineComponent({
             dropzoneClick,
             fileInput,
             dragOver,
-            CustomElScrollVue,
             images,
             progress,
             recognized,

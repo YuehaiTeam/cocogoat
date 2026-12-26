@@ -1,11 +1,27 @@
-<!DOCTYPE html>
-<html lang="zh-hans">
+<!doctype html>
+<!-- data-build 与 data-timestamp / data-git-* 由 rsbuild html.templateParameters 构建期注入；
+     data-sw-manifest 由 scripts/swManifestPlugin.ts 在 web 构建产物定稿后回写（singlefile 保持空串）
+     （构建元信息不进 JS，运行时从 document.documentElement.dataset 读）；
+     body 起始的 SKELETON 注释标记由 scripts/skeletonSsgPlugin.ts 注入骨架屏（构建期消费，产物中不保留） -->
+<html
+    lang="zh-hans"
+    data-build="<%= BUILD %>"
+    data-sw-manifest=""
+    data-timestamp="<%= BUILD_TIMESTAMP %>"
+    data-git-sha="<%= BUILD_GIT_SHA %>"
+    data-git-brc="<%= BUILD_GIT_BRC %>"
+    data-git-msg="<%= BUILD_GIT_MSG %>"
+>
     <head>
         <meta charset="utf-8" />
         <meta http-equiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+        <meta name="description" content="椰羊 cocogoat - 纯网页圣遗物管理·成就扫描·更多功能开发中。" />
+        <meta name="keywords" content="椰羊,椰羊 cocogoat,原神,原神成就,原神成就查询,原神成就扫描,原神圣遗物,圣遗物" />
         <title>椰羊 cocogoat</title>
-        <link rel="icon" href="/static/favicon.ico" />
+        <!-- favicon/manifest：入口 origin 下无 static 资源，指自有 CDN（部署模型：入口站直出 HTML，静态资产走自有 CDN） -->
+        <link rel="icon" href="https://gi.cocogoat.cn/static/favicon.ico" />
+        <link rel="manifest" href="/manifest.json" />
         <style>
             .noscript:before {
                 content: '噢我的老天爷，看起来你没有启用神奇的 JavaScript！它实在是太不可思议了，以至于我们的应用没有它完全没办法工作。老伙计，我以上帝的名义发誓，如果你现在启用它，我们的应用会像石头堆里的黄金一样显眼！';
@@ -14,11 +30,16 @@
     </head>
 
     <body>
+        <script>
+            // 主题内联脚本：先于骨架首绘设置 body class（dark/light + m/pc）
+            ;(function () {
+                var d = localStorage['cocogoat.theme'] || 'light'
+                d = d === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : d
+                document.body.className = d + ' ' + (document.body.offsetWidth < 640 ? 'm' : 'pc')
+            })()
+        </script>
         <noscript><strong class="noscript"></strong></noscript>
+        <!--SKELETON-->
         <main id="toki"></main>
-        <div id="vueload"></div>
-        <% if (process.env.VUE_APP_PREJS_URL) { %>
-        <script src="<%= process.env.VUE_APP_PREJS_URL %>"></script>
-        <% } %>
     </body>
 </html>

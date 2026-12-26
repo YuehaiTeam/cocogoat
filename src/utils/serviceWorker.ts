@@ -1,9 +1,8 @@
 import { isEqual, reduce } from 'lodash-es'
-export { WorkerUrl } from './corsWorker'
+import { apibase } from '@/utils/apibase'
 
 export class ServiceWorker {
     url: string
-    fallback = false
     manifest = ''
     additionalCachedUrls = [] as string[]
     additionalResources: Record<string, string> = {}
@@ -14,43 +13,24 @@ export class ServiceWorker {
     constructor(
         _url: string | URL,
         {
-            fallback,
-            manifest,
             additionalCachedUrls,
             additionalResources,
             onprogress,
         }: {
-            fallback: string
-            manifest: string
             additionalCachedUrls?: string[]
             additionalResources: Record<string, string>
             onprogress?: (loaded: number, total: number) => unknown
         },
     ) {
-        const url: URL = new URL(_url, location.href)
-        if (url.origin !== location.origin) {
-            this.url = fallback.toString()
-            this.fallback = true
-        } else {
-            this.url = url.href
-        }
-        this.manifest = manifest
+        // 注册 URL 恒为同源（生产 /sw.js，本地 preview 可用 VUE_APP_SW_URL 指向 /static/sw.js）
+        this.url = new URL(_url, location.href).href
+        // 清单路径由构建期 swManifestPlugin 写入 index.html 的 data-sw-manifest
+        this.manifest = document.documentElement.dataset.swManifest || ''
         this.additionalCachedUrls = additionalCachedUrls || []
         this.additionalResources = additionalResources
         this.onprogress = onprogress
     }
     async install() {
-        // if fallback, check file exists
-        if (this.fallback) {
-            try {
-                const response = await fetch(this.url)
-                if (response.status !== 200) {
-                    throw new Error(`${response.status} ${response.statusText}`)
-                }
-            } catch (e) {
-                return
-            }
-        }
         // check support
         if (!('serviceWorker' in navigator)) {
             return
@@ -91,15 +71,17 @@ export class ServiceWorker {
         })
     }
     async checkUpdate() {
-        if (window.$cocogoat.pre) return
         if (!this.manifest) return
         const manifestCache = await caches.open('cocogoat-sw-manifest')
-        const cachedManifest = await manifestCache.match(__webpack_public_path__ + 'index.json')
-        if (!cachedManifest) return
-        const cachedJson = await cachedManifest.json()
-        const swManifest = cachedJson[3]
-        if (this.manifest !== swManifest) {
-            console.log('[cocogoat-sw] update found:', this.manifest + ' >> ' + swManifest)
+        const cachedManifest = await manifestCache.match('/_sw/meta/manifest')
+        if (!cachedManifest) {
+            // 老版本 PWA 可能没有新的 manifest 元数据；初始化一次，避免永久跳过离线预取。
+            await this.cacheAll()
+            return
+        }
+        const cachedManifestUrl = await cachedManifest.text()
+        if (this.manifest !== cachedManifestUrl) {
+            console.log('[cocogoat-sw] update found:', cachedManifestUrl + ' >> ' + this.manifest)
             this.cacheAll()
         } else {
             console.log('[cocogoat-sw] no update found', this.manifest)
@@ -113,7 +95,7 @@ export class ServiceWorker {
             throw new Error('Manifest not loaded')
         }
         // fetch manifest
-        const publicPath = new URL(__webpack_public_path__, location.href)
+        const publicPath = new URL(process.env.BASE_URL as string, location.href)
         const manifestUrl = new URL(this.manifest, publicPath)
         const manifestReq = await fetch(manifestUrl.toString())
         if (manifestReq.status !== 200) {
@@ -163,6 +145,26 @@ export class ServiceWorker {
             ),
         ]
         manifest.push(new URL('/', location.href).toString())
+        // 游戏数据分包不在静态资产清单内；离线启动依赖 data/index.json 与其引用的
+        // 内容寻址 amos 文件。按运行时的 active gateway 预取同一组 URL（开发为同源），
+        // 强制重建与自动更新都补齐，避免清缓存后下次离线启动卡在数据检查。
+        try {
+            const dataBase = process.env.NODE_ENV === 'development' ? '' : await apibase()
+            // apibase() 可能复用启动时已完成的地域探测；清缓存重建时必须显式重新预热 /status，
+            // 否则离线启动时 checkRegion 无法命中网关，也就不会读到同网关预热的游戏数据。
+            manifest.push(new URL(`${dataBase}/status`, location.href).toString())
+            const dataIndexUrl = new URL(`${dataBase}/data/index.json`, location.href)
+            const dataIndexResponse = await fetch(dataIndexUrl.toString(), { cache: 'no-store' })
+            if (dataIndexResponse.ok) {
+                const dataIndex = (await dataIndexResponse.json()) as { files?: Record<string, string> }
+                manifest.push(dataIndexUrl.toString())
+                for (const file of Object.values(dataIndex.files || {})) {
+                    manifest.push(new URL(`${dataBase}/data/${file}`, location.href).toString())
+                }
+            }
+        } catch (e) {
+            console.warn('[cocogoat-sw] dataset manifest prefetch skipped', e)
+        }
         // fetch all files
         let loaded = 0
         const total = manifest.length
@@ -188,9 +190,7 @@ export class ServiceWorker {
         this.updateCachedManifest()
     }
     async updateCachedManifest() {
-        const path = __webpack_public_path__ + 'index.json'
         const manifestCache = await caches.open('cocogoat-sw-manifest')
-        const indexJson = await fetch(path)
-        await manifestCache.put(path, indexJson)
+        await manifestCache.put('/_sw/meta/manifest', new Response(this.manifest))
     }
 }
